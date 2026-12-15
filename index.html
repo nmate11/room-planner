@@ -4,52 +4,74 @@
 <meta charset="utf-8">
 <title>Room planner</title>
 <style>
-  :root { --b:#d0d7de; --fg:#1f2328; --mut:#656d76; --acc:#0969da; --bad:#cf222e; --warn:#bf8700; }
+  :root {
+    --bg:#FAF9F6; --canvas:#F2F1ED; --panel:#FAF9F6; --card:#FFFFFF; --b:#E7E4DE; --b2:#D8D3CA;
+    --fg:#2B2926; --mut:#8A857D; --acc:#B7794F; --acc-soft:#F3E8DF; --bad:#C0533E; --warn:#B98A2E; --ok:#5F7F5A;
+  }
   * { box-sizing: border-box; }
-  html, body { margin:0; height:100%; font:13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; color:var(--fg); background:#f6f8fa; }
-  #app { display:grid; grid-template-columns: 220px 1fr 270px; height:100vh; }
-  aside { background:#fff; border-right:1px solid var(--b); overflow:auto; padding:10px 12px; }
+  html, body { margin:0; height:100%; font:13px/1.45 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; color:var(--fg); background:var(--bg); -webkit-font-smoothing:antialiased; }
+  #app { display:grid; grid-template-columns: 236px 1fr 280px; height:100vh; }
+  aside { background:var(--panel); border-right:1px solid var(--b); overflow:auto; padding:18px 16px; }
   aside#right { border-right:0; border-left:1px solid var(--b); }
-  main { display:flex; flex-direction:column; min-width:0; }
-  #toolbar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px 10px; background:#fff; border-bottom:1px solid var(--b); }
-  #panes { flex:1; display:flex; min-height:0; min-width:0; }
+  main { display:flex; flex-direction:column; min-width:0; background:var(--canvas); }
+  #toolbar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:10px 14px; background:var(--bg); border-bottom:1px solid var(--b); }
+  #panes { flex:1; display:flex; min-height:0; min-width:0; gap:0; padding:12px; }
+  #planPane, #elevPane { background:var(--bg); border:1px solid var(--b); border-radius:10px; overflow:hidden; }
   #planPane { flex:0 0 46%; display:flex; min-width:0; min-height:0; }
   #plan { flex:1; width:100%; min-height:0; touch-action:none; user-select:none; }
-  #divider { flex:0 0 6px; cursor:col-resize; background:var(--b); }
-  #divider:hover { background:#54aeff; }
-  #elevPane { flex:1; display:flex; flex-direction:column; min-width:0; min-height:0; background:#fff; }
-  #elevHead { display:flex; gap:4px; align-items:center; padding:6px 8px; border-bottom:1px solid var(--b); flex-wrap:wrap; }
-  #elevHead button.on, .seg button.on { background:#ddf4ff; border-color:#54aeff; color:#0969da; font-weight:600; }
-  .seg { display:inline-flex; }
-  .seg button { border-radius:0; margin-left:-1px; }
-  .seg button:first-child { border-radius:6px 0 0 6px; margin-left:0; }
-  .seg button:last-child { border-radius:0 6px 6px 0; }
+  #divider { flex:0 0 12px; cursor:col-resize; background:transparent; position:relative; }
+  #divider::after { content:""; position:absolute; inset:30% 5px; border-radius:2px; background:var(--b); }
+  #divider:hover::after { background:var(--acc); }
+  #elevPane { flex:1; display:flex; flex-direction:column; min-width:0; min-height:0; }
+  #elevHead { display:flex; gap:6px; align-items:center; padding:8px 10px; border-bottom:1px solid var(--b); flex-wrap:wrap; }
+  #elevHead > b { font-weight:600; font-size:12px; letter-spacing:.01em; }
+  #elevHead button.on, .seg button.on { background:var(--card); border-color:var(--b2); color:var(--fg); font-weight:600; box-shadow:0 1px 2px rgba(43,41,38,.06); }
+  .seg { display:inline-flex; background:#EEECE7; border:1px solid var(--b); border-radius:8px; padding:2px; gap:2px; }
+  .seg button { border:1px solid transparent; background:transparent; border-radius:6px; padding:3px 10px; color:var(--mut); }
+  .seg button:hover { background:rgba(255,255,255,.6); }
   #panes.mode-plan #elevPane, #panes.mode-plan #divider, #panes.mode-wall #planPane, #panes.mode-wall #divider { display:none; }
   #panes.mode-plan #planPane { flex:1 1 auto !important; }
-  .rotbtn:hover circle { fill:#ddf4ff; }
+  .rotbtn:hover circle { fill:var(--acc-soft); }
   #elev { flex:1; width:100%; min-height:0; touch-action:none; user-select:none; }
-  #elevNote { padding:3px 8px 5px; }
-  @media (max-width: 1250px) { #panes { flex-direction:column; } #planPane { flex-basis:50%; } #divider { cursor:row-resize; } }
-  #status { padding:6px 10px; background:#fff; border-top:1px solid var(--b); font-size:12px; max-height:120px; overflow:auto; }
-  h1 { font-size:14px; margin:0 0 2px; }
-  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--mut); margin:14px 0 6px; }
-  .note { color:var(--mut); font-size:11.5px; }
-  button { font:inherit; border:1px solid var(--b); background:#f6f8fa; border-radius:6px; padding:4px 8px; cursor:pointer; }
-  button:hover { background:#eaeef2; }
+  #elevNote { padding:6px 12px 8px; border-top:1px solid var(--b); }
+  @media (max-width: 1250px) { #panes { flex-direction:column; } #planPane { flex-basis:50%; } #divider { cursor:row-resize; } #divider::after { inset:5px 40%; } }
+  #status { padding:8px 14px; background:var(--bg); border-top:1px solid var(--b); font-size:12px; max-height:120px; overflow:auto; color:var(--mut); }
+  #status b { color:var(--fg); font-weight:600; }
+  h1 { font-size:15px; font-weight:600; letter-spacing:-.01em; margin:0 0 4px; }
+  h2 { font-size:10.5px; font-weight:600; text-transform:uppercase; letter-spacing:.09em; color:var(--mut); margin:20px 0 8px; }
+  .note { color:var(--mut); font-size:11.5px; line-height:1.5; }
+  button { font:inherit; color:var(--fg); border:1px solid var(--b); background:var(--card); border-radius:8px; padding:4px 10px; cursor:pointer; transition:background .12s, border-color .12s; }
+  button:hover { background:#F5F3EF; border-color:var(--b2); }
   button.danger { color:var(--bad); }
-  .pal button { display:flex; width:100%; justify-content:space-between; margin:3px 0; text-align:left; }
-  .pal button span { color:var(--mut); }
-  .row { display:grid; grid-template-columns: 1fr 1fr; gap:6px; margin:4px 0; }
-  .row3 { display:grid; grid-template-columns: 1fr 1fr 1fr; gap:6px; margin:4px 0; }
-  label { display:flex; flex-direction:column; font-size:11px; color:var(--mut); gap:2px; }
-  label.chk { flex-direction:row; align-items:center; gap:6px; color:var(--fg); font-size:12px; }
-  input, select { font:inherit; padding:3px 5px; border:1px solid var(--b); border-radius:5px; width:100%; color:var(--fg); }
-  input[type=color] { padding:0; height:26px; }
-  input[type=checkbox] { width:auto; }
-  .btns { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
-  .msg-bad { color:var(--bad); } .msg-warn { color:var(--warn); } .msg-ok { color:#1a7f37; }
+  .pal h2 { margin-top:22px; }
+  .pal button { display:flex; align-items:center; gap:9px; width:100%; margin:1px 0; text-align:left; border-color:transparent; background:transparent; padding:6px 8px; border-radius:8px; }
+  .pal button:hover { background:var(--card); border-color:var(--b); }
+  .pal .sw { width:14px; height:14px; border-radius:4px; flex:0 0 auto; border:1px solid rgba(43,41,38,.12); }
+  .pal .nm { flex:1; min-width:0; line-height:1.3; }
+  .pal .dim { display:block; color:var(--mut); font-size:10.5px; font-variant-numeric:tabular-nums; }
+  .pal button { align-items:flex-start; }
+  .pal .sw { margin-top:2px; }
+  .row { display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin:6px 0; }
+  .row3 { display:grid; grid-template-columns: 1fr 1fr 1fr; gap:8px; margin:6px 0; }
+  label { display:flex; flex-direction:column; font-size:11px; color:var(--mut); gap:3px; }
+  label.chk { flex-direction:row; align-items:center; gap:8px; color:var(--fg); font-size:12px; margin:6px 0; }
+  input, select { font:inherit; padding:5px 8px; border:1px solid var(--b); border-radius:8px; width:100%; color:var(--fg); background:var(--card); font-variant-numeric:tabular-nums; }
+  input:focus, select:focus { outline:none; border-color:var(--acc); box-shadow:0 0 0 3px var(--acc-soft); }
+  input[type=checkbox] { width:auto; accent-color:var(--acc); }
+  .btns { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+  .msg-bad { color:var(--bad); } .msg-warn { color:var(--warn); } .msg-ok { color:var(--ok); }
   .kbd { font-size:11px; color:var(--mut); margin-left:auto; }
-  .sep { width:1px; height:20px; background:var(--b); }
+  .sep { width:1px; height:20px; background:var(--b); margin:0 2px; }
+  #props { background:var(--card); border:1px solid var(--b); border-radius:12px; padding:14px; }
+  #props .ttl { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+  #props .ttl .sw { width:28px; height:28px; border-radius:8px; border:1px solid rgba(43,41,38,.12); flex:0 0 auto; }
+  #props .ttl input { font-weight:600; font-size:13px; }
+  .swatches { display:grid; grid-template-columns: repeat(6, 1fr); gap:6px; }
+  .swatch { aspect-ratio:1; padding:0; border-radius:8px; border:1px solid rgba(43,41,38,.14); }
+  .swatch:hover { border-color:var(--fg); }
+  .swatch.on { box-shadow:0 0 0 2px var(--bg), 0 0 0 3px var(--fg); }
+  .swatch.custom { position:relative; overflow:hidden; background:conic-gradient(#e4b8b8, #ead7b4, #b9d8c2, #b8c4d6, #cdbbe9, #e4b8b8); display:block; }
+  .swatch.custom input { position:absolute; inset:0; opacity:0; cursor:pointer; padding:0; border:0; width:100%; height:100%; }
 </style>
 </head>
 <body>
@@ -134,6 +156,10 @@ const $ = s => document.querySelector(s);
 const svg = $('#plan');
 const T = 12; // wall thickness drawn (cm)
 
+const MATERIALS = [
+  ['Light oak', '#D8B68A'], ['Walnut', '#8B5E3C'], ['White', '#F4F1EA'], ['Black', '#3B3733'], ['Warm grey', '#B9B4AB'], ['Linen', '#E6DCCB'],
+  ['Sage', '#A9B8A0'], ['Terracotta', '#C98B6B'], ['Dusty blue', '#9FB3C2'], ['Blush', '#E4B8B8'], ['Lavender', '#CDBBE9'],
+];
 const COLORS = { bed:'#cdbbe9', wardrobe:'#e8c79b', storage:'#ead7b4', desk:'#b9d8c2', chair:'#9fc5b0', round:'#a6d49a', rug:'#e4b8b8', box:'#c9d3de', tv:'#6e7781', wall:'#b8c4d6' };
 // [name, w, d, kind, frontClearance]
 const CATALOG = [
@@ -383,12 +409,12 @@ function shade(hex, k) {
 
 function itemSVG(it, st) {
   const { w, d } = it, x0 = -w / 2, y0 = -d / 2;
-  const stroke = st.sel ? '#0969da' : st.bad ? '#cf222e' : st.warn ? '#bf8700' : '#57606a';
+  const stroke = st.sel ? '#B7794F' : st.bad ? '#C0533E' : st.warn ? '#B98A2E' : '#7D776F';
   const sw = st.sel ? 2.2 : st.bad || st.warn ? 1.8 : 0.8;
   let g = '';
   const cl = clrLocal(it);
   if (state.room.showClr && cl)
-    g += `<polygon points="${cl.map(p => p.join(',')).join(' ')}" fill="url(#hatch)" stroke="#bf8700" stroke-width="0.6" stroke-dasharray="3 3"/>`;
+    g += `<polygon points="${cl.map(p => p.join(',')).join(' ')}" fill="url(#hatch)" stroke="#B98A2E" stroke-width="0.6" stroke-dasharray="3 3"/>`;
   if (it.kind === 'rug') {
     const round = it.name.toLowerCase().includes('round');
     g += round ? `<ellipse rx="${w / 2}" ry="${d / 2}" fill="${it.color}" fill-opacity=".55" stroke="${stroke}" stroke-width="${sw}" stroke-dasharray="5 3"/>`
@@ -402,11 +428,11 @@ function itemSVG(it, st) {
     g += `<rect x="${x0}" y="${y0}" width="${w}" height="${d}" rx="2" fill="${it.color}" stroke="${stroke}" stroke-width="${sw}"/>`;
     if (it.kind === 'bed') {
       const n = w >= 120 ? 2 : 1, pw = (w - 12 - (n - 1) * 6) / n;
-      for (let i = 0; i < n; i++) g += `<rect x="${x0 + 6 + i * (pw + 6)}" y="${y0 + 6}" width="${pw}" height="${Math.min(22, d * .12)}" rx="5" fill="#fff" stroke="#8c959f" stroke-width=".5"/>`;
-      g += `<rect x="${x0 + 2}" y="${y0 + d * .25}" width="${w - 4}" height="${d * .75 - 2}" rx="3" fill="${shade(it.color, .35)}" stroke="#8c959f" stroke-width=".5"/>`;
-      g += `<line x1="${x0 + 2}" y1="${y0 + d * .4}" x2="${-x0 - 2}" y2="${y0 + d * .4}" stroke="#8c959f" stroke-width=".5"/>`;
+      for (let i = 0; i < n; i++) g += `<rect x="${x0 + 6 + i * (pw + 6)}" y="${y0 + 6}" width="${pw}" height="${Math.min(22, d * .12)}" rx="5" fill="#fff" stroke="#B3ADA4" stroke-width=".5"/>`;
+      g += `<rect x="${x0 + 2}" y="${y0 + d * .25}" width="${w - 4}" height="${d * .75 - 2}" rx="3" fill="${shade(it.color, .35)}" stroke="#B3ADA4" stroke-width=".5"/>`;
+      g += `<line x1="${x0 + 2}" y1="${y0 + d * .4}" x2="${-x0 - 2}" y2="${y0 + d * .4}" stroke="#B3ADA4" stroke-width=".5"/>`;
     } else if (it.kind === 'tv') {
-      g += `<rect x="${x0 + 2}" y="${d / 2 - 2}" width="${w - 4}" height="1.5" fill="#24292f"/>`;
+      g += `<rect x="${x0 + 2}" y="${d / 2 - 2}" width="${w - 4}" height="1.5" fill="#3B3733"/>`;
     } else if (it.kind === 'wardrobe' || it.kind === 'storage' || it.kind === 'desk') {
       g += `<line x1="${x0 + 2}" y1="${d / 2 - 2}" x2="${-x0 - 2}" y2="${d / 2 - 2}" stroke="${shade(it.color, -.4)}" stroke-width="1.6"/>`;
       if (it.kind === 'wardrobe') {
@@ -415,19 +441,19 @@ function itemSVG(it, st) {
       }
     }
   }
-  if (it.z > 0.5) g += `<rect x="${x0}" y="${y0}" width="${w}" height="${d}" fill="none" stroke="#24292f" stroke-width=".7" stroke-dasharray="3 2"/>`;
+  if (it.z > 0.5) g += `<rect x="${x0}" y="${y0}" width="${w}" height="${d}" fill="none" stroke="#3B3733" stroke-width=".7" stroke-dasharray="3 2"/>`;
   return `<g data-id="${it.id}" style="cursor:move" transform="translate(${it.x} ${it.y}) rotate(${it.rot})">${g}</g>`;
 }
 
 function labelSVG(it) {
   const b = aabb(it), bw = b.x1 - b.x0, bh = b.y1 - b.y0;
   const fs = Math.max(5.5, Math.min(11, Math.min(bw / 6.5, bh / 2.8)));
-  return `<g pointer-events="none" text-anchor="middle" fill="#1f2328">
+  return `<g pointer-events="none" text-anchor="middle" fill="#2B2926">
     <text x="${it.x}" y="${it.y - fs * .1}" font-size="${fs}" font-weight="600">${esc(it.name)}</text>
-    <text x="${it.x}" y="${it.y + fs * 1.05}" font-size="${fs * .85}" fill="#57606a">${f1(it.w)}×${f1(it.d)}${it.z > 0.5 ? ` · ↑${f1(it.z)}` : ''}</text></g>`;
+    <text x="${it.x}" y="${it.y + fs * 1.05}" font-size="${fs * .85}" fill="#7D776F">${f1(it.w)}×${f1(it.d)}${it.z > 0.5 ? ` · ↑${f1(it.z)}` : ''}</text></g>`;
 }
 
-function dimLine(x1, y1, x2, y2, txt, col = '#0969da', mk = 'arr') {
+function dimLine(x1, y1, x2, y2, txt, col = '#B7794F', mk = 'arr') {
   const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, len = txt.length * 5 + 6;
   return `<g pointer-events="none"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width=".8" marker-start="url(#${mk})" marker-end="url(#${mk})"/>
     <rect x="${mx - len / 2}" y="${my - 6}" width="${len}" height="12" rx="3" fill="#fff" stroke="${col}" stroke-width=".5"/>
@@ -438,43 +464,43 @@ function render() {
   const R = state.room, P = 55, A = analyze();
   svg.setAttribute('viewBox', `${-P} ${-P} ${R.w + 2 * P} ${R.h + 2 * P}`);
   let s = `<defs>
-    <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fff8c5" fill-opacity=".5"/><line x1="0" y1="0" x2="0" y2="6" stroke="#d4a72c" stroke-width="1" stroke-opacity=".5"/></pattern>
-    <marker id="arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0969da"/></marker>
+    <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#F6EBD3" fill-opacity=".5"/><line x1="0" y1="0" x2="0" y2="6" stroke="#C9A55A" stroke-width="1" stroke-opacity=".5"/></pattern>
+    <marker id="arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#B7794F"/></marker>
   </defs>`;
-  s += `<rect x="${-P}" y="${-P}" width="${R.w + 2 * P}" height="${R.h + 2 * P}" fill="#fff" data-bg="1"/>`;
-  s += `<rect x="0" y="0" width="${R.w}" height="${R.h}" fill="#f5ecdc" data-bg="1"/>`;
+  s += `<rect x="${-P}" y="${-P}" width="${R.w + 2 * P}" height="${R.h + 2 * P}" fill="#FAF9F6" data-bg="1"/>`;
+  s += `<rect x="0" y="0" width="${R.w}" height="${R.h}" fill="#F1ECE3" data-bg="1"/>`;
   if (R.showGrid) {
     const step = 10;
-    for (let x = step; x < R.w; x += step) s += `<line x1="${x}" y1="0" x2="${x}" y2="${R.h}" stroke="${x % 50 ? '#e7dcc8' : '#d6c6aa'}" stroke-width="${x % 100 ? .4 : .9}" pointer-events="none"/>`;
-    for (let y = step; y < R.h; y += step) s += `<line x1="0" y1="${y}" x2="${R.w}" y2="${y}" stroke="${y % 50 ? '#e7dcc8' : '#d6c6aa'}" stroke-width="${y % 100 ? .4 : .9}" pointer-events="none"/>`;
+    for (let x = step; x < R.w; x += step) s += `<line x1="${x}" y1="0" x2="${x}" y2="${R.h}" stroke="${x % 50 ? '#E8E2D7' : '#D9D0C1'}" stroke-width="${x % 100 ? .4 : .9}" pointer-events="none"/>`;
+    for (let y = step; y < R.h; y += step) s += `<line x1="0" y1="${y}" x2="${R.w}" y2="${y}" stroke="${y % 50 ? '#E8E2D7' : '#D9D0C1'}" stroke-width="${y % 100 ? .4 : .9}" pointer-events="none"/>`;
   }
   // walls
   const WR = { top: [-T, -T, R.w + 2 * T, T], bottom: [-T, R.h, R.w + 2 * T, T], left: [-T, 0, T, R.h], right: [R.w, 0, T, R.h] };
   for (const [wn, [x, y, w, h]] of Object.entries(WR))
-    s += `<rect data-wall="${wn}" x="${x}" y="${y}" width="${w}" height="${h}" fill="${view.wall === wn ? '#0969da' : '#24292f'}" style="cursor:pointer"><title>Show the ${wn} wall in Wall view</title></rect>`;
+    s += `<rect data-wall="${wn}" x="${x}" y="${y}" width="${w}" height="${h}" fill="${view.wall === wn ? '#B7794F' : '#3B3733'}" style="cursor:pointer"><title>Show the ${wn} wall in Wall view</title></rect>`;
   const opening = (o) => {
     const L = o.wall === 'top' || o.wall === 'bottom';
     const [x, y] = o.wall === 'top' ? [o.pos, -T] : o.wall === 'bottom' ? [o.pos, R.h] : o.wall === 'left' ? [-T, o.pos] : [R.w, o.pos];
     return { x, y, w: L ? o.w : T, h: L ? T : o.w, L };
   };
   const wo = opening(R.win);
-  s += `<rect x="${wo.x}" y="${wo.y}" width="${wo.w}" height="${wo.h}" fill="#dff1ff" stroke="#54aeff" stroke-width=".8"/>`;
-  s += wo.L ? `<line x1="${wo.x}" y1="${wo.y + T / 2}" x2="${wo.x + wo.w}" y2="${wo.y + T / 2}" stroke="#54aeff" stroke-width=".8"/>`
-            : `<line x1="${wo.x + T / 2}" y1="${wo.y}" x2="${wo.x + T / 2}" y2="${wo.y + wo.h}" stroke="#54aeff" stroke-width=".8"/>`;
+  s += `<rect x="${wo.x}" y="${wo.y}" width="${wo.w}" height="${wo.h}" fill="#E8EEF1" stroke="#9FB3C2" stroke-width=".8"/>`;
+  s += wo.L ? `<line x1="${wo.x}" y1="${wo.y + T / 2}" x2="${wo.x + wo.w}" y2="${wo.y + T / 2}" stroke="#9FB3C2" stroke-width=".8"/>`
+            : `<line x1="${wo.x + T / 2}" y1="${wo.y}" x2="${wo.x + T / 2}" y2="${wo.y + wo.h}" stroke="#9FB3C2" stroke-width=".8"/>`;
   const doo = opening(R.door), dg = doorGeom(), leaf = dg.arc[dg.arc.length - 1];
-  s += `<rect x="${doo.x}" y="${doo.y}" width="${doo.w}" height="${doo.h}" fill="#f5ecdc"/>`;
-  s += `<path d="M${dg.sector.map(p => p.join(' ')).join('L')}Z" fill="#0969da" fill-opacity=".06" stroke="none" pointer-events="none"/>`;
-  s += `<polyline points="${dg.arc.map(p => p.join(',')).join(' ')}" fill="none" stroke="#57606a" stroke-width=".7" stroke-dasharray="4 3" pointer-events="none"/>`;
-  s += `<line x1="${dg.hinge[0]}" y1="${dg.hinge[1]}" x2="${leaf[0]}" y2="${leaf[1]}" stroke="#24292f" stroke-width="2.5" pointer-events="none"/>`;
+  s += `<rect x="${doo.x}" y="${doo.y}" width="${doo.w}" height="${doo.h}" fill="#F1ECE3"/>`;
+  s += `<path d="M${dg.sector.map(p => p.join(' ')).join('L')}Z" fill="#B7794F" fill-opacity=".06" stroke="none" pointer-events="none"/>`;
+  s += `<polyline points="${dg.arc.map(p => p.join(',')).join(' ')}" fill="none" stroke="#7D776F" stroke-width=".7" stroke-dasharray="4 3" pointer-events="none"/>`;
+  s += `<line x1="${dg.hinge[0]}" y1="${dg.hinge[1]}" x2="${leaf[0]}" y2="${leaf[1]}" stroke="#3B3733" stroke-width="2.5" pointer-events="none"/>`;
   // labels outside walls
   const lblDoor = wallMap(R.door.wall, R.door.pos + R.door.w / 2, -T - 8), lblWin = wallMap(R.win.wall, R.win.pos + R.win.w / 2, -T - 8);
-  s += `<text x="${lblDoor[0]}" y="${lblDoor[1] + 3}" font-size="9" text-anchor="middle" fill="#57606a">door → hall</text>`;
-  s += `<text x="${lblWin[0]}" y="${lblWin[1] + 3}" font-size="9" text-anchor="middle" fill="#0969da">window ${R.win.w} cm</text>`;
-  s += `<text x="${R.w / 2}" y="${-T - 22}" font-size="10" text-anchor="middle" fill="#24292f" font-weight="600">${(R.w / 100).toFixed(2)} m</text>`;
-  s += `<text x="${-T - 22}" y="${R.h / 2}" font-size="10" text-anchor="middle" fill="#24292f" font-weight="600" transform="rotate(-90 ${-T - 22} ${R.h / 2})">${(R.h / 100).toFixed(2)} m</text>`;
+  s += `<text x="${lblDoor[0]}" y="${lblDoor[1] + 3}" font-size="9" text-anchor="middle" fill="#7D776F">door → hall</text>`;
+  s += `<text x="${lblWin[0]}" y="${lblWin[1] + 3}" font-size="9" text-anchor="middle" fill="#B7794F">window ${R.win.w} cm</text>`;
+  s += `<text x="${R.w / 2}" y="${-T - 22}" font-size="10" text-anchor="middle" fill="#3B3733" font-weight="600">${(R.w / 100).toFixed(2)} m</text>`;
+  s += `<text x="${-T - 22}" y="${R.h / 2}" font-size="10" text-anchor="middle" fill="#3B3733" font-weight="600" transform="rotate(-90 ${-T - 22} ${R.h / 2})">${(R.h / 100).toFixed(2)} m</text>`;
   // scale bar
-  s += `<g pointer-events="none"><rect x="${R.w - 100}" y="${R.h + T + 14}" width="50" height="4" fill="#24292f"/><rect x="${R.w - 50}" y="${R.h + T + 14}" width="50" height="4" fill="#fff" stroke="#24292f" stroke-width=".6"/>
-    <text x="${R.w - 100}" y="${R.h + T + 30}" font-size="8" fill="#57606a">0</text><text x="${R.w - 50}" y="${R.h + T + 30}" font-size="8" text-anchor="middle" fill="#57606a">50</text><text x="${R.w}" y="${R.h + T + 30}" font-size="8" text-anchor="end" fill="#57606a">100 cm</text></g>`;
+  s += `<g pointer-events="none"><rect x="${R.w - 100}" y="${R.h + T + 14}" width="50" height="4" fill="#3B3733"/><rect x="${R.w - 50}" y="${R.h + T + 14}" width="50" height="4" fill="#fff" stroke="#3B3733" stroke-width=".6"/>
+    <text x="${R.w - 100}" y="${R.h + T + 30}" font-size="8" fill="#7D776F">0</text><text x="${R.w - 50}" y="${R.h + T + 30}" font-size="8" text-anchor="middle" fill="#7D776F">50</text><text x="${R.w}" y="${R.h + T + 30}" font-size="8" text-anchor="end" fill="#7D776F">100 cm</text></g>`;
   // items: rugs first
   const ordered = [...state.items].sort((a, b) => (a.kind === 'rug' ? -1e4 : a.z) - (b.kind === 'rug' ? -1e4 : b.z));
   for (const it of ordered) s += itemSVG(it, { sel: it.id === selId, bad: A.bad.has(it.id), warn: A.warn.has(it.id) });
@@ -508,8 +534,8 @@ function rotateButtons(it) {
   if (y + r > R.h + P) y = Math.max(b.y0 + gap, -P + r);
   const x2 = Math.min(Math.max(b.x1 - r, -P + 3.4 * r), R.w + P - r), x1 = x2 - 2.4 * r;
   const btn = (x, a, sym, tip) => `<g class="rotbtn" data-rot="${a}" style="cursor:pointer" transform="translate(${x} ${y})"><title>${tip}</title>
-    <circle r="${r}" fill="#fff" stroke="#0969da" stroke-width="${1.2 / ctm.a}"/>
-    <text y="${r * .42}" font-size="${r * 1.25}" text-anchor="middle" fill="#0969da" pointer-events="none">${sym}</text></g>`;
+    <circle r="${r}" fill="#fff" stroke="#B7794F" stroke-width="${1.2 / ctm.a}"/>
+    <text y="${r * .42}" font-size="${r * 1.25}" text-anchor="middle" fill="#B7794F" pointer-events="none">${sym}</text></g>`;
   return btn(x1, 'rotl', '⟲', 'Rotate 90° left (⇧R)') + btn(x2, 'rotr', '⟳', 'Rotate 90° right (R)');
 }
 
@@ -526,7 +552,7 @@ function wallLabel(w) {
 
 function elevItemSVG(it, sp, w, op, st) {
   const C = state.room.ceiling, Y = z => C - z, u0 = sp.u0, u1 = sp.u1, W = u1 - u0, z0 = it.z, z1 = it.z + it.h;
-  const stroke = st.sel ? '#0969da' : st.bad ? '#cf222e' : st.warn ? '#bf8700' : '#57606a';
+  const stroke = st.sel ? '#B7794F' : st.bad ? '#C0533E' : st.warn ? '#B98A2E' : '#7D776F';
   const sw = st.sel ? 1.6 : st.bad || st.warn ? 1.4 : .7, col = it.color, face = faceOf(it, w);
   const box = (a, b, c, d, fill, extra = '') => b - a > 0 && d - c > 0 ? `<rect x="${a}" y="${Y(d)}" width="${b - a}" height="${d - c}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" ${extra}/>` : '';
   const ln = (a, za, b, zb, c = shade(col, -.35), wd = .7) => `<line x1="${a}" y1="${Y(za)}" x2="${b}" y2="${Y(zb)}" stroke="${c}" stroke-width="${wd}"/>`;
@@ -559,15 +585,15 @@ function elevItemSVG(it, sp, w, op, st) {
     g += box(u0, u1, z1 - 4, z1, shade(col, -.1)) + box(u0 + 1, u0 + 5, z0, z1 - 4, shade(col, -.2)) + box(u1 - 5, u1 - 1, z0, z1 - 4, shade(col, -.2));
   } else if (/monitor/i.test(it.name)) {
     const m = (u0 + u1) / 2, scr = Math.min(it.h, 37), neck = Math.min(4, W / 6);
-    if (face === 'side') g += box(m - 1.5, m + 1.5, z1 - scr, z1, '#24292f');
-    else g += box(u0, u1, z1 - scr, z1, '#24292f', 'rx="1.5"') + (face === 'front' ? `<rect x="${u0 + 1.5}" y="${Y(z1 - 1.5)}" width="${Math.max(0, W - 3)}" height="${Math.max(0, scr - 4)}" fill="#3d444d"/>` : '');
-    g += box(m - neck / 2, m + neck / 2, z0 + 1.5, z1 - scr, '#57606a') + box(m - 13, m + 13, z0, z0 + 1.5, '#57606a');
+    if (face === 'side') g += box(m - 1.5, m + 1.5, z1 - scr, z1, '#3B3733');
+    else g += box(u0, u1, z1 - scr, z1, '#3B3733', 'rx="1.5"') + (face === 'front' ? `<rect x="${u0 + 1.5}" y="${Y(z1 - 1.5)}" width="${Math.max(0, W - 3)}" height="${Math.max(0, scr - 4)}" fill="#3d444d"/>` : '');
+    g += box(m - neck / 2, m + neck / 2, z0 + 1.5, z1 - scr, '#7D776F') + box(m - 13, m + 13, z0, z0 + 1.5, '#7D776F');
   } else if (/picture frame/i.test(it.name)) {
-    if (face === 'side') g += box(u0, u1, z0, z1, '#24292f');
+    if (face === 'side') g += box(u0, u1, z0, z1, '#3B3733');
     else g += box(u0, u1, z0, z1, '#2d2a26') + `<rect x="${u0 + 2.5}" y="${Y(z1 - 2.5)}" width="${Math.max(0, W - 5)}" height="${Math.max(0, it.h - 5)}" fill="#fbf8f2"/>` +
       (face === 'front' ? `<rect x="${u0 + W * .2}" y="${Y(z1 - it.h * .18)}" width="${W * .6}" height="${it.h * .64}" fill="#c9b79c"/><path d="M${u0 + W * .2} ${Y(z0 + it.h * .18)}L${u0 + W * .42} ${Y(z0 + it.h * .48)}L${u0 + W * .56} ${Y(z0 + it.h * .32)}L${u0 + W * .66} ${Y(z0 + it.h * .42)}L${u0 + W * .8} ${Y(z0 + it.h * .18)}Z" fill="#8a9a7b"/>` : '');
   } else if (it.kind === 'tv') {
-    g += box(u0, u1, z0, z1, '#24292f', 'rx="1.5"');
+    g += box(u0, u1, z0, z1, '#3B3733', 'rx="1.5"');
     if (face === 'front') g += `<rect x="${u0 + 2}" y="${Y(z1 - 2)}" width="${Math.max(0, W - 4)}" height="${Math.max(0, it.h - 4)}" fill="#3d444d"/>`;
   } else if (it.kind === 'rug') {
     g += box(u0, u1, z0, z0 + Math.max(it.h, 1.5), col);
@@ -576,17 +602,17 @@ function elevItemSVG(it, sp, w, op, st) {
     g += box(u0 + W * .2, u1 - W * .2, z0, z0 + pot, '#b08968') + `<ellipse cx="${(u0 + u1) / 2}" cy="${Y(z0 + pot + (it.h - pot) / 2)}" rx="${W / 2}" ry="${(it.h - pot) / 2}" fill="${col}" stroke="${stroke}" stroke-width="${sw}"/>`;
   } else if (/floor lamp/i.test(it.name)) {
     const m = (u0 + u1) / 2;
-    g += box(m - 12, m + 12, z0, z0 + 2, '#57606a') + ln(m, z0 + 2, m, z1 - 25, '#57606a', 1.5) + `<path d="M${m - 18} ${Y(z1 - 25)}L${m - 10} ${Y(z1)}H${m + 10}L${m + 18} ${Y(z1 - 25)}Z" fill="#fff3c4" stroke="${stroke}" stroke-width="${sw}"/>`;
+    g += box(m - 12, m + 12, z0, z0 + 2, '#7D776F') + ln(m, z0 + 2, m, z1 - 25, '#7D776F', 1.5) + `<path d="M${m - 18} ${Y(z1 - 25)}L${m - 10} ${Y(z1)}H${m + 10}L${m + 18} ${Y(z1 - 25)}Z" fill="#fff3c4" stroke="${stroke}" stroke-width="${sw}"/>`;
   } else if (it.kind === 'chair' || it.kind === 'round') {
     g += box(u0, u1, z0, z1, col, `rx="${Math.min(W, it.h) * .25}"`);
   } else {
     g += box(u0, u1, z0, z1, col, 'rx="1"');
   }
-  if (st.sel) g += `<rect x="${u0 - 2}" y="${Y(z1) - 2}" width="${W + 4}" height="${it.h + 4}" fill="none" stroke="#0969da" stroke-width="1" stroke-dasharray="4 3"/>`;
+  if (st.sel) g += `<rect x="${u0 - 2}" y="${Y(z1) - 2}" width="${W + 4}" height="${it.h + 4}" fill="none" stroke="#B7794F" stroke-width="1" stroke-dasharray="4 3"/>`;
   const fs = Math.max(5.5, Math.min(10, W / 7));
   if (W > 18) {
     const ty = it.h < 16 ? Y(z1) - 3 : Y(z0 + it.h / 2) + fs * .35;
-    g += `<text x="${(u0 + u1) / 2}" y="${ty}" font-size="${fs}" text-anchor="middle" font-weight="600" fill="${it.kind === 'tv' && it.h >= 16 ? '#fff' : '#1f2328'}" pointer-events="none" paint-order="stroke" stroke="${it.kind === 'tv' && it.h >= 16 ? 'none' : '#ffffffaa'}" stroke-width="2">${esc(it.name)}</text>`;
+    g += `<text x="${(u0 + u1) / 2}" y="${ty}" font-size="${fs}" text-anchor="middle" font-weight="600" fill="${it.kind === 'tv' && it.h >= 16 ? '#fff' : '#2B2926'}" pointer-events="none" paint-order="stroke" stroke="${it.kind === 'tv' && it.h >= 16 ? 'none' : '#ffffffaa'}" stroke-width="2">${esc(it.name)}</text>`;
   }
   return `<g data-id="${it.id}" opacity="${op}" style="cursor:move">${g}</g>`;
 }
@@ -594,31 +620,31 @@ function elevItemSVG(it, sp, w, op, st) {
 function renderElev(A = analyze()) {
   const R = state.room, w = view.wall, L = wallLen(w), C = R.ceiling, P = 34, Y = z => C - z;
   elev.setAttribute('viewBox', `${-P - 14} ${-P} ${L + 2 * P + 14} ${C + 2 * P}`);
-  let s = `<defs><marker id="arrE" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0969da"/></marker></defs>`;
-  s += `<rect x="${-P - 14}" y="${-P}" width="${L + 2 * P + 14}" height="${C + 2 * P}" fill="#fff"/>`;
-  s += `<rect x="0" y="0" width="${L}" height="${C}" fill="#faf6ef" stroke="#24292f" stroke-width="1.2"/>`;
-  s += `<rect x="-6" y="${C}" width="${L + 12}" height="6" fill="#d6c6aa"/>`;
+  let s = `<defs><marker id="arrE" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#B7794F"/></marker></defs>`;
+  s += `<rect x="${-P - 14}" y="${-P}" width="${L + 2 * P + 14}" height="${C + 2 * P}" fill="#FAF9F6"/>`;
+  s += `<rect x="0" y="0" width="${L}" height="${C}" fill="#F6F3EE" stroke="#3B3733" stroke-width="1.2"/>`;
+  s += `<rect x="-6" y="${C}" width="${L + 12}" height="6" fill="#D9D0C1"/>`;
   for (let z = 0; z <= C; z += 25) {
     const major = z % 50 === 0;
-    s += `<line x1="${major ? -8 : -4}" y1="${Y(z)}" x2="0" y2="${Y(z)}" stroke="#8c959f" stroke-width=".6"/>`;
-    if (major && z > 0) s += `<line x1="0" y1="${Y(z)}" x2="${L}" y2="${Y(z)}" stroke="#ede4d3" stroke-width=".5" pointer-events="none"/>`;
-    if (major) s += `<text x="-10" y="${Y(z) + 3}" font-size="7.5" text-anchor="end" fill="#57606a">${z}</text>`;
+    s += `<line x1="${major ? -8 : -4}" y1="${Y(z)}" x2="0" y2="${Y(z)}" stroke="#B3ADA4" stroke-width=".6"/>`;
+    if (major && z > 0) s += `<line x1="0" y1="${Y(z)}" x2="${L}" y2="${Y(z)}" stroke="#ECE7DE" stroke-width=".5" pointer-events="none"/>`;
+    if (major) s += `<text x="-10" y="${Y(z) + 3}" font-size="7.5" text-anchor="end" fill="#7D776F">${z}</text>`;
   }
-  s += `<text x="${L / 2}" y="${-P + 12}" font-size="10" text-anchor="middle" font-weight="600" fill="#24292f">${wallLabel(w)} · ${(L / 100).toFixed(2)} m wide · ceiling ${C} cm</text>`;
-  s += `<text x="2" y="${C + 18}" font-size="8" fill="#57606a">← your left</text><text x="${L - 2}" y="${C + 18}" font-size="8" text-anchor="end" fill="#57606a">your right →</text>`;
+  s += `<text x="${L / 2}" y="${-P + 12}" font-size="10" text-anchor="middle" font-weight="600" fill="#3B3733">${wallLabel(w)} · ${(L / 100).toFixed(2)} m wide · ceiling ${C} cm</text>`;
+  s += `<text x="2" y="${C + 18}" font-size="8" fill="#7D776F">← your left</text><text x="${L - 2}" y="${C + 18}" font-size="8" text-anchor="end" fill="#7D776F">your right →</text>`;
   if (R.win.wall === w) {
     const [a, b] = openingU(R.win), wn = R.win;
-    s += `<rect x="${a}" y="${Y(wn.head)}" width="${b - a}" height="${wn.head - wn.sill}" fill="#dff1ff" stroke="#54aeff" stroke-width="1"/>`;
-    s += `<line x1="${(a + b) / 2}" y1="${Y(wn.head)}" x2="${(a + b) / 2}" y2="${Y(wn.sill)}" stroke="#54aeff" stroke-width=".8"/>`;
-    s += `<rect x="${a - 2}" y="${Y(wn.sill)}" width="${b - a + 4}" height="3" fill="#8c959f"/>`;
-    s += `<text x="${(a + b) / 2}" y="${Y(wn.head) - 4}" font-size="8" text-anchor="middle" fill="#0969da">window · sill ${wn.sill} cm · top ${wn.head} cm</text>`;
+    s += `<rect x="${a}" y="${Y(wn.head)}" width="${b - a}" height="${wn.head - wn.sill}" fill="#E8EEF1" stroke="#9FB3C2" stroke-width="1"/>`;
+    s += `<line x1="${(a + b) / 2}" y1="${Y(wn.head)}" x2="${(a + b) / 2}" y2="${Y(wn.sill)}" stroke="#9FB3C2" stroke-width=".8"/>`;
+    s += `<rect x="${a - 2}" y="${Y(wn.sill)}" width="${b - a + 4}" height="3" fill="#B3ADA4"/>`;
+    s += `<text x="${(a + b) / 2}" y="${Y(wn.head) - 4}" font-size="8" text-anchor="middle" fill="#B7794F">window · sill ${wn.sill} cm · top ${wn.head} cm</text>`;
   }
   if (R.door.wall === w) {
     const [a, b] = openingU(R.door), hingeLeft = (R.door.hinge === 'start') === (w === 'top' || w === 'right');
-    s += `<rect x="${a}" y="${Y(R.door.h)}" width="${b - a}" height="${R.door.h}" fill="#ece2cf" stroke="#8c959f" stroke-width="1"/>`;
+    s += `<rect x="${a}" y="${Y(R.door.h)}" width="${b - a}" height="${R.door.h}" fill="#EAE3D6" stroke="#B3ADA4" stroke-width="1"/>`;
     const hx = hingeLeft ? b - 8 : a + 8;
-    s += `<rect x="${hx - 3}" y="${Y(105)}" width="6" height="2" fill="#57606a"/>`;
-    s += `<text x="${(a + b) / 2}" y="${Y(R.door.h) - 4}" font-size="8" text-anchor="middle" fill="#57606a">door · ${R.door.h} cm</text>`;
+    s += `<rect x="${hx - 3}" y="${Y(105)}" width="6" height="2" fill="#7D776F"/>`;
+    s += `<text x="${(a + b) / 2}" y="${Y(R.door.h) - 4}" font-size="8" text-anchor="middle" fill="#7D776F">door · ${R.door.h} cm</text>`;
   }
   const lim = view.depth === 'all' ? Infinity : +view.depth;
   const vis = state.items.map(it => ({ it, sp: wallSpan(it, w) })).filter(o => o.sp.dist <= lim || o.it.id === selId)
@@ -631,11 +657,11 @@ function renderElev(A = analyze()) {
   if (sel && R.showDims) {
     const sp = wallSpan(sel, w), z0 = sel.z, z1 = sel.z + sel.h, cx = (sp.u0 + sp.u1) / 2;
     const zm = Math.min(z1 - 8, z0 + Math.min(sel.h / 2, 40));
-    if (z0 > 1) s += dimLine(cx, Y(0), cx, Y(z0), f1(z0), '#0969da', 'arrE');
-    if (C - z1 > 1) s += dimLine(cx, Y(z1), cx, Y(C), f1(C - z1), '#0969da', 'arrE');
-    if (sp.u0 > 1) s += dimLine(0, Y(zm), sp.u0, Y(zm), f1(sp.u0), '#0969da', 'arrE');
-    if (L - sp.u1 > 1) s += dimLine(sp.u1, Y(zm), L, Y(zm), f1(L - sp.u1), '#0969da', 'arrE');
-    s += dimLine(sp.u1 + 9, Y(z0), sp.u1 + 9, Y(z1), 'h ' + f1(sel.h), '#57606a', 'arrE');
+    if (z0 > 1) s += dimLine(cx, Y(0), cx, Y(z0), f1(z0), '#B7794F', 'arrE');
+    if (C - z1 > 1) s += dimLine(cx, Y(z1), cx, Y(C), f1(C - z1), '#B7794F', 'arrE');
+    if (sp.u0 > 1) s += dimLine(0, Y(zm), sp.u0, Y(zm), f1(sp.u0), '#B7794F', 'arrE');
+    if (L - sp.u1 > 1) s += dimLine(sp.u1, Y(zm), L, Y(zm), f1(L - sp.u1), '#B7794F', 'arrE');
+    s += dimLine(sp.u1 + 9, Y(z0), sp.u1 + 9, Y(z1), 'h ' + f1(sel.h), '#7D776F', 'arrE');
   }
   elev.innerHTML = s;
   $('#wallTabs').innerHTML = ['top', 'right', 'bottom', 'left'].map(x => `<button data-wall="${x}" class="${x === w ? 'on' : ''}">${wallLabel(x)}</button>`).join(' ');
@@ -646,16 +672,19 @@ function renderElev(A = analyze()) {
 // ---------- properties panel ----------
 function renderProps() {
   const it = state.items.find(i => i.id === selId), el = $('#props');
-  if (!it) { el.innerHTML = `<h2 style="margin-top:0">Selection</h2><div class="note">Click a piece of furniture to edit it. The <b>front</b> is the side with the thick line, or the foot end of a bed. The hatched zone is the free space it needs: door swing, a pulled-out chair, or the MALM storage boxes (62 cm, switch the side if you put them on the other side).</div>`; return; }
-  el.innerHTML = `<h2 style="margin-top:0">Selection</h2>
-    <label>Name<input data-k="name" value="${esc(it.name)}"></label>
+  if (!it) { el.innerHTML = `<h2 style="margin-top:0">Inspector</h2><div class="note">Click a piece of furniture to edit it. The <b>front</b> is the side with the thick line, or the foot end of a bed. The hatched zone is the free space it needs: door swing, a pulled-out chair, or the MALM storage boxes (62 cm, switch the side if you put them on the other side).</div>`; return; }
+  el.innerHTML = `<h2 style="margin-top:0">Inspector</h2>
+    <div class="ttl"><span class="sw" style="background:${it.color}"></span><input data-k="name" value="${esc(it.name)}" aria-label="Name"></div>
+    <h2>Dimensions</h2>
     <div class="row"><label>Width (cm)<input data-k="w" type="number" value="${it.w}"></label><label>Depth (cm)<input data-k="d" type="number" value="${it.d}"></label></div>
     <div class="row"><label>Centre X (cm)<input data-k="x" type="number" value="${f1(it.x)}"></label><label>Centre Y (cm)<input data-k="y" type="number" value="${f1(it.y)}"></label></div>
     <div class="row"><label>Height (cm)<input data-k="h" type="number" value="${it.h}"></label><label>Mounted at (cm from floor)<input data-k="z" type="number" value="${f1(it.z)}"></label></div>
     <div class="row"><label>Rotation (°)<input data-k="rot" type="number" step="15" value="${it.rot}"></label><label>Access zone depth (cm)<input data-k="clr" type="number" value="${it.clr}"></label></div>
     <div class="row"><label>Access zone side<select data-k="clrSide">${['front', 'back', 'left', 'right'].map(o => `<option ${(it.clrSide || 'front') === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
       <label>Zone length (cm, blank = full)<input data-k="clrLen" type="number" value="${it.clrLen || ''}"></label></div>
-    <div class="row"><label>Colour<input data-k="color" type="color" value="${it.color}"></label><label>&nbsp;</label></div>
+    <h2>Material</h2>
+    <div class="swatches">${MATERIALS.map(([n, c]) => `<button class="swatch ${it.color.toLowerCase() === c.toLowerCase() ? 'on' : ''}" data-color="${c}" title="${n}" style="background:${c}"></button>`).join('')}<label class="swatch custom" title="Custom colour"><input data-k="color" type="color" value="${it.color}"></label></div>
+    <h2>Actions</h2>
     <div class="btns"><button data-a="rotl">⟲ 90°</button><button data-a="rotr">⟳ 90°</button><button data-a="dup">Duplicate</button><button data-a="del" class="danger">Delete</button></div>`;
   el.querySelectorAll('[data-k]').forEach(inp => inp.addEventListener('change', () => {
     const k = inp.dataset.k, num = ['w', 'd', 'h', 'z', 'x', 'y', 'rot', 'clr', 'clrLen'].includes(k);
@@ -666,9 +695,10 @@ function renderProps() {
     if ((k === 'w' || k === 'd' || k === 'h') && v < 1) v = 1;
     if (k === 'z' && v < 0) v = 0;
     if (k === 'clr' && v < 0) v = 0;
-    it[k] = v; commit(); render(); if (k === 'rot') renderProps();
+    it[k] = v; commit(); render(); if (k === 'rot' || k === 'color') renderProps();
   }));
   el.querySelectorAll('button[data-a]').forEach(b => b.addEventListener('click', () => action(b.dataset.a)));
+  el.querySelectorAll('button[data-color]').forEach(b => b.addEventListener('click', () => { it.color = b.dataset.color; commit(); renderAll(); }));
 }
 function syncXY() {
   const it = state.items.find(i => i.id === selId); if (!it) return;
@@ -820,7 +850,7 @@ function addItem(o) {
 
 // ---------- palette ----------
 $('#palette').innerHTML = CATALOG.map(([grp, list], gi) => `<h2>${grp}</h2>` +
-  list.map(([n, w, d, k], i) => `<button data-g="${gi}" data-i="${i}">${n}<span>${w}×${d}×${withHZ({ name: n, kind: k }).h}</span></button>`).join('')).join('');
+  list.map(([n, w, d, k], i) => `<button data-g="${gi}" data-i="${i}" title="Add ${esc(n)}"><i class="sw" style="background:${COLORS[k] || COLORS.box}"></i><span class="nm">${esc(n)}<span class="dim">${w} × ${d} × ${withHZ({ name: n, kind: k }).h} cm</span></span></button>`).join('')).join('');
 $('#palette').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const [name, w, d, kind, clr, clrSide, clrLen] = CATALOG[b.dataset.g][1][b.dataset.i];

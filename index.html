@@ -59,7 +59,13 @@
   button { font:inherit; color:var(--fg); border:1px solid var(--b); background:var(--card); border-radius:8px; padding:4px 10px; cursor:pointer; transition:background .12s, border-color .12s; }
   button:hover { background:#F5F3EF; border-color:var(--b2); }
   button.danger { color:var(--bad); }
-  .pal h2 { margin-top:22px; }
+  details.grp > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:7px; font-size:10.5px; font-weight:600; text-transform:uppercase; letter-spacing:.09em; color:var(--mut); margin:18px 0 6px; user-select:none; }
+  details.grp > summary::-webkit-details-marker { display:none; }
+  details.grp > summary::before { content:""; border-left:4px solid currentColor; border-top:4px solid transparent; border-bottom:4px solid transparent; transition:transform .15s; }
+  details.grp[open] > summary::before { transform:rotate(90deg); }
+  details.grp > summary:hover { color:var(--fg); }
+  details.grp > summary .cnt { margin-left:auto; font-weight:500; letter-spacing:0; text-transform:none; }
+  #roomSettings > details.grp > summary { margin-top:22px; }
   .pal button { display:flex; align-items:center; gap:9px; width:100%; margin:1px 0; text-align:left; border-color:transparent; background:transparent; padding:6px 8px; border-radius:8px; }
   .pal button:hover { background:var(--card); border-color:var(--b); }
   .pal .sw { width:14px; height:14px; border-radius:4px; flex:0 0 auto; border:1px solid rgba(43,41,38,.12); }
@@ -95,11 +101,46 @@
   .pal button.on { background:var(--card); border-color:var(--b2); }
   .seg button:disabled { opacity:.35; cursor:not-allowed; }
   #roomSel { font-weight:600; width:auto; max-width:220px; }
-  #acct { display:inline-flex; align-items:center; gap:6px; margin-left:6px; }
+  #acctCard { background:var(--card); border:1px solid var(--b); border-radius:12px; padding:12px; margin-bottom:18px; }
+  #acct { display:flex; flex-direction:column; gap:8px; }
+  .acctRow { display:flex; align-items:center; gap:8px; min-width:0; }
+  .av { width:26px; height:26px; border-radius:50%; background:var(--acc-soft); color:var(--acc); display:grid; place-items:center; font-weight:600; font-size:12px; flex:0 0 auto; }
+  button.link { border:0; background:none; padding:0; color:var(--mut); font-size:11.5px; text-decoration:underline; }
+  button.link:hover { background:none; color:var(--fg); }
+  #homeSelWrap { margin-top:10px; }
   .pill { font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid var(--b); background:var(--card); color:var(--mut); white-space:nowrap; }
   .pill.ok { color:var(--ok); } .pill.busy { color:var(--warn); } .pill.bad { color:var(--bad); border-color:#E9C3B9; }
-  #acct .who { font-size:11px; color:var(--mut); max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  #homeSel { width:auto; max-width:200px; display:none; }
+  #acct .who { flex:1; min-width:0; font-size:12px; color:var(--fg); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #toolbar .grow { flex:1 1 0; min-width:0; }
+  #toolbar #roomSel { flex:0 1 210px; min-width:110px; max-width:none; }
+  #toolbar .seg button { padding:3px 9px; }
+  main { container-type:inline-size; }
+  #toolbar { flex-wrap:nowrap; }
+  #toolbar > *:not(#roomSel):not(.grow) { flex-shrink:0; }
+  #toolbar button { white-space:nowrap; }
+  @container (max-width: 720px) {
+    #toolbar { gap:4px; padding:10px; }
+    #toolbar .seg button { padding:3px 6px; font-size:12px; }
+    #toolbar #roomSel { min-width:90px; }
+    #toolbar .mbtn, #toolbar #share { padding:4px 8px; }
+  }
+  @container (max-width: 660px) { #toolbar { flex-wrap:wrap !important; } }
+  .menu { position:relative; }
+  .mlist { display:none; position:absolute; right:0; top:calc(100% + 6px); min-width:240px; background:var(--card); border:1px solid var(--b); border-radius:10px; box-shadow:0 8px 24px rgba(43,41,38,.12); padding:6px; z-index:20; max-height:70vh; overflow:auto; }
+  .menu.open .mlist { display:block; }
+  .mlist button { display:block; width:100%; text-align:left; border:0; background:transparent; padding:6px 10px; border-radius:6px; }
+  .mlist button:hover { background:#F5F3EF; }
+  .mlist hr { border:0; border-top:1px solid var(--b); margin:6px 0; }
+  .mhead { font-size:10.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--mut); padding:4px 10px 6px; }
+  .mnote { color:var(--mut); padding:6px 10px; font-size:12px; }
+  .mrow { display:flex; align-items:center; }
+  .mrow button:first-child { flex:1; }
+  .mrow .x { width:auto; color:var(--mut); padding:4px 9px; }
+  .mrow .x:hover { color:var(--bad); }
+  .keys { display:grid; grid-template-columns:auto 1fr; gap:3px 12px; margin-top:4px; }
+  .keys b { font-weight:600; white-space:nowrap; }
+  button.primary { background:var(--fg); color:#fff; border-color:var(--fg); }
+  button.primary:hover { background:#45413C; border-color:#45413C; }
   #banner input { width:auto; min-width:220px; }
   #cPanel .pal button { align-items:center; }
   #banner { display:none; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 14px; background:var(--acc-soft); border-bottom:1px solid var(--b); font-size:12.5px; }
@@ -114,49 +155,44 @@
 <body>
 <div id="app">
   <aside id="left">
+    <div id="acctCard"><div id="acct"></div><label id="homeSelWrap" style="display:none">Home<select id="homeSel" title="Your homes in the cloud"></select></label></div>
     <h1>Room planner</h1>
     <div class="note">Plan a room to scale. Set your room size, door and window on the right, click an item to add it, then drag it into place.</div>
     <div id="homeNote">You're viewing the whole home. Open a room (toolbar or double-click it) to add furniture.</div>
     <div id="palette" class="pal"></div>
-    <div class="custom">
-    <h2>Custom item</h2>
+    <details class="custom grp" data-key="custom" open>
+    <summary>Custom item</summary>
     <label>Name<input id="cName" value="My item"></label>
     <div class="row"><label>Width (cm)<input id="cW" type="number" value="100"></label><label>Depth (cm)<input id="cD" type="number" value="50"></label></div>
     <div class="row"><label>Front clearance<input id="cC" type="number" value="0"></label>
       <label>Shape<select id="cK"><option value="box">Box</option><option value="round">Round</option><option value="rug">Rug (walk-on)</option><option value="wall">Wall-mounted</option></select></label></div>
     <div class="row"><label>Height (cm)<input id="cH" type="number" value="80"></label><label>Mounted at (cm)<input id="cZ" type="number" value="0"></label></div>
     <div class="btns"><button id="cAdd">Add custom item</button></div>
-    </div>
+    </details>
   </aside>
 
   <main>
     <div id="toolbar">
       <button id="tglLeft" class="icon" title="Hide library"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg></button>
-      <select id="homeSel" title="Your homes in the cloud"></select>
       <select id="roomSel" title="Switch between rooms or the whole home"></select>
-      <button id="addRoomBtn" title="Add a room to this home">+ Room</button>
-      <span class="sep"></span>
       <span id="modeSw" class="seg" title="Which views to show"><button data-mode="plan">Floor plan</button><button data-mode="wall">Wall view</button><button data-mode="both">Both</button></span>
-      <span class="sep"></span>
-      <span id="roomTools">
-      <select id="layoutSel" style="width:auto"></select>
-      <button id="lLoad">Load</button>
-      <button id="lSave">Save layout as…</button>
-      <button id="lDel" class="danger">Delete layout</button>
-      <span class="sep"></span>
-      </span>
-      <button id="undo">Undo</button>
-      <button id="clear" class="roomOnly">Clear room</button>
-      <button id="starter" class="roomOnly">Starter layout</button>
-      <span class="sep"></span>
-      <button id="png">Export PNG</button>
-      <button id="json">Export JSON</button>
-      <button id="importBtn">Import JSON</button>
-      <input id="importFile" type="file" accept=".json,application/json" hidden>
-      <button id="share" title="Copy a link that opens this layout for anyone">Share link</button>
-      <span class="kbd">Drag to move · R / ⇧R rotate · arrows nudge (⇧ = 10 cm; in Wall view ↑↓ = height) · Del delete · ⌘D duplicate · ⌘Z undo · hold Alt = no snapping · ⌘/Ctrl + scroll or pinch to zoom, scroll or drag empty space to pan, + − 0 keys<span id="hintWall"> · click a wall in the floor plan to show it in Wall view</span></span>
-      <span id="acct"></span>
+      <span class="grow"></span>
+      <button id="undo" class="icon" title="Undo (⌘Z)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4 2.5 7l3 3"/><path d="M2.5 7h7a4 4 0 0 1 0 8H7"/></svg></button>
+      <div class="menu roomOnly" id="mLayouts"><button class="mbtn" title="Saved layouts for this room">Layouts ▾</button><div class="mlist"></div></div>
+      <button id="share" class="primary" title="Share this room or home">Share</button>
+      <div class="menu" id="mMore"><button class="mbtn icon" title="More"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg></button><div class="mlist">
+        <button data-act="png">Export PNG</button><button data-act="json">Export JSON</button><button data-act="import">Import JSON…</button>
+        <hr><button data-act="keys">Keyboard shortcuts</button>
+      </div></div>
       <button id="tglRight" class="icon" title="Hide inspector"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
+      <div hidden>
+        <button id="addRoomBtn"></button>
+        <span id="roomTools"><select id="layoutSel"></select><button id="lLoad"></button><button id="lSave"></button><button id="lDel"></button></span>
+        <button id="clear"></button><button id="starter"></button>
+        <button id="png"></button><button id="json"></button><button id="importBtn"></button>
+        <input id="importFile" type="file" accept=".json,application/json">
+        <span id="hintWall"></span>
+      </div>
     </div>
     <div id="banner"></div>
     <div id="panes">
@@ -180,7 +216,8 @@
   <aside id="right">
     <div id="props"></div>
     <div id="roomSettings">
-    <h2>Room</h2>
+    <details class="grp" data-key="room" open>
+    <summary>Room settings</summary>
     <div class="note">Inner dimensions of the room. Measure with a tape measure for the best results.</div>
     <div class="row" style="grid-template-columns:1fr"><label>Room name<input id="rName"></label></div>
     <div class="row"><label>Width (cm)<input id="rW" type="number"></label><label>Depth (cm)<input id="rH" type="number"></label></div>
@@ -199,6 +236,7 @@
     <label class="chk"><input id="showGrid" type="checkbox"> Show grid</label>
     <label class="chk"><input id="showClr" type="checkbox"> Show clearance zones</label>
     <label class="chk"><input id="showDims" type="checkbox"> Show distances to walls</label>
+    </details>
     </div>
   </aside>
 </div>
@@ -1128,8 +1166,8 @@ function addItem(o) {
 }
 
 // ---------- palette ----------
-$('#palette').innerHTML = CATALOG.map(([grp, list], gi) => `<h2>${grp}</h2>` +
-  list.map(([n, w, d, k], i) => `<button data-g="${gi}" data-i="${i}" title="Add ${esc(n)}"><i class="sw" style="background:${COLORS[k] || COLORS.box}"></i><span class="nm">${esc(n)}<span class="dim">${w} × ${d} × ${withHZ({ name: n, kind: k }).h} cm</span></span></button>`).join('')).join('');
+$('#palette').innerHTML = CATALOG.map(([grp, list], gi) => `<details class="grp" data-key="pal:${esc(grp)}" open><summary>${grp}<span class="cnt">${list.length}</span></summary>` +
+  list.map(([n, w, d, k], i) => `<button data-g="${gi}" data-i="${i}" title="Add ${esc(n)}"><i class="sw" style="background:${COLORS[k] || COLORS.box}"></i><span class="nm">${esc(n)}<span class="dim">${w} × ${d} × ${withHZ({ name: n, kind: k }).h} cm</span></span></button>`).join('') + '</details>').join('');
 $('#palette').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const [name, w, d, kind, clr, clrSide, clrLen] = CATALOG[b.dataset.g][1][b.dataset.i];
@@ -1317,18 +1355,21 @@ function saveLink() {
 function setStatus(st) { cloud.status = st; renderAcct(); }
 function renderAcct() {
   const el = $('#acct');
-  if (!sb) { el.innerHTML = location.protocol.startsWith('http') ? '' : `<a class="pill" href="${SITE}" target="_blank" title="Sign in and cloud sync work on the website">Local only · open website to sync</a>`; return; }
-  if (!cloud.user) { el.innerHTML = `<button id="signIn">Sign in to sync</button>`; $('#signIn').onclick = showSignIn; }
-  else {
+  if (!sb) {
+    el.innerHTML = location.protocol.startsWith('http') ? '' : `<div class="acctRow"><span class="pill">Local only</span></div><div class="note">Sign in and cloud sync work on the <a href="${SITE}" target="_blank">website</a>.</div>`;
+  } else if (!cloud.user) {
+    el.innerHTML = `<div class="note">Sign in to save your homes to the cloud and open them on any device.</div><button id="signIn" class="primary" style="width:100%">Sign in to sync</button>`;
+    $('#signIn').onclick = showSignIn;
+  } else {
     const P = { saved: ['ok', 'Saved ✓'], saving: ['busy', 'Saving…'], pending: ['busy', 'Unsaved changes'], offline: ['bad', 'Offline · changes kept locally'], conflict: ['bad', 'Conflict'], detached: ['busy', 'Not in your cloud'], loading: ['busy', 'Loading…'], off: ['', ''] }[cloud.status] || ['', ''];
-    el.innerHTML = (P[1] ? `<span class="pill ${P[0]}" id="cloudPill">${P[1]}</span>` : '') +
-      (cloud.status === 'detached' ? `<button id="saveCopy">Save to my homes</button>` : '') +
-      `<span class="who" title="${esc(cloud.user.email)}">${esc(cloud.user.email)}</span><button id="signOut">Sign out</button>`;
+    el.innerHTML = `<div class="acctRow"><span class="av">${esc((cloud.user.email || '?')[0].toUpperCase())}</span><span class="who" title="${esc(cloud.user.email)}">${esc(cloud.user.email)}</span><button id="signOut" class="link">Sign out</button></div>` +
+      `<div class="acctRow">${P[1] ? `<span class="pill ${P[0]}" id="cloudPill">${P[1]}</span>` : ''}${cloud.status === 'detached' ? `<button id="saveCopy">Save to my homes</button>` : ''}</div>`;
     $('#signOut').onclick = async () => { await flushCloud(); await sb.auth.signOut(); };
     if ($('#saveCopy')) $('#saveCopy').onclick = () => createCloudHome(home.name, home);
   }
+  $('#acctCard').style.display = el.innerHTML ? '' : 'none';
   const hs = $('#homeSel');
-  hs.style.display = cloud.user ? '' : 'none';
+  $('#homeSelWrap').style.display = cloud.user ? '' : 'none';
   if (cloud.user) {
     hs.innerHTML = cloud.homes.map(h => `<option value="${h.id}">${esc(h.name)}</option>`).join('') +
       (cloud.homeId ? '' : `<option value="" selected>${esc(home.name)} (not saved)</option>`) + `<option value="__new">＋ New home…</option>`;
@@ -1543,6 +1584,53 @@ if (sb) sb.auth.onAuthStateChange((ev, session) => {
 });
 addEventListener('beforeunload', e => { if (cloud.dirty && cloud.homeId) { cloudSave(); } });
 
+// ---------- toolbar menus ----------
+function closeMenus() { document.querySelectorAll('.menu.open').forEach(m => m.classList.remove('open')); }
+function buildLayoutsMenu() {
+  const L = layouts(), names = Object.keys(L);
+  $('#mLayouts .mlist').innerHTML = `<div class="mhead">Load into “${esc(state.name)}”</div>` +
+    (names.length ? names.map(n => `<div class="mrow"><button data-load="${esc(n)}">${esc(n)}</button><button class="x" data-del="${esc(n)}" title="Delete this layout">×</button></div>`).join('') : '<div class="mnote">No saved layouts yet</div>') +
+    `<hr><button data-act="save">Save current room as layout…</button><button data-act="starter">Reset to starter layout</button><button data-act="clear" style="color:var(--bad)">Clear room</button>`;
+}
+document.querySelectorAll('.menu > .mbtn').forEach(b => b.addEventListener('click', e => {
+  e.stopPropagation();
+  const m = b.parentElement, open = !m.classList.contains('open');
+  closeMenus();
+  if (open) { if (m.id === 'mLayouts') buildLayoutsMenu(); m.classList.add('open'); }
+}));
+document.addEventListener('click', e => { if (!e.target.closest('.menu')) closeMenus(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); });
+$('#mLayouts .mlist').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  e.stopPropagation();
+  if (b.dataset.load != null) { $('#layoutSel').value = b.dataset.load; $('#lLoad').click(); toast(`Loaded “${b.dataset.load}”`); return closeMenus(); }
+  if (b.dataset.del != null) { $('#layoutSel').value = b.dataset.del; $('#lDel').click(); return buildLayoutsMenu(); }
+  closeMenus();
+  ({ save: () => $('#lSave').click(), starter: () => $('#starter').click(), clear: () => $('#clear').click() })[b.dataset.act]?.();
+});
+$('#mMore .mlist').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  closeMenus();
+  ({
+    png: () => $('#png').click(), json: () => $('#json').click(), import: () => $('#importBtn').click(),
+    keys: () => banner(`<b>Keyboard &amp; mouse</b><div class="keys">
+      <b>Drag</b><span>move furniture (hold Alt to turn off snapping)</span>
+      <b>R / ⇧R</b><span>rotate the selected item</span>
+      <b>Arrows</b><span>nudge 1 cm, ⇧ = 10 cm (in Wall view ↑↓ change the height)</span>
+      <b>Delete · ⌘D · ⌘Z</b><span>delete · duplicate · undo</span>
+      <b>⌘/Ctrl + scroll, pinch</b><span>zoom; scroll or drag empty space to pan; + − 0 keys</span>
+      <b>Click a wall</b><span>show that wall in Wall view</span>
+      <b>Whole home</b><span>drag rooms to arrange, double-click (or Enter) to open a room</span></div>`, [['Close', hideBanner]]),
+  })[b.dataset.act]?.();
+});
+function initCollapsibles() {
+  view.collapsed ||= {};
+  document.querySelectorAll('details.grp[data-key]').forEach(d => {
+    d.open = !view.collapsed[d.dataset.key];
+    d.addEventListener('toggle', () => { view.collapsed[d.dataset.key] = !d.open; saveView(); });
+  });
+}
+
 function applySidebars() {
   const app = $('#app');
   app.classList.toggle('no-left', view.hideLeft === true);
@@ -1569,7 +1657,7 @@ function applyMode() {
 }
 function refreshRoomSel() {
   $('#roomSel').innerHTML = `<option value="home">🏠 ${esc(home.name)} · whole home</option>` +
-    home.rooms.map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('');
+    home.rooms.map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('') + `<option value="__add">＋ Add room…</option>`;
   $('#roomSel').value = isHome() ? 'home' : String(view.room);
 }
 function applyScope() {
@@ -1590,7 +1678,11 @@ function loadHome(h) {
   view.scope = 'home'; view.room = home.rooms[0].id; homeSel = null; selId = null; saveView(); bindActive();
   commit(); syncRoomInputs(); applyScope();
 }
-$('#roomSel').onchange = e => e.target.value === 'home' ? openHome() : openRoom(+e.target.value);
+$('#roomSel').onchange = e => {
+  const v = e.target.value;
+  if (v === '__add') { refreshRoomSel(); return $('#addRoomBtn').onclick(); }
+  v === 'home' ? openHome() : openRoom(+v);
+};
 $('#addRoomBtn').onclick = () => { if (!isHome()) openHome(); const n = $('#nrName'); if (n) { n.focus(); n.select(); } };
 $('#modeSw').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { view.mode = b.dataset.mode; saveView(); applyMode(); } });
 addEventListener('resize', () => render());
@@ -1599,7 +1691,7 @@ $('#pngElev').onclick = () => exportPng(elev, `room-${view.wall}-wall.png`);
 { const L = layouts(); let ch = false;
   for (const [n, its] of Object.entries(PRESETS)) if (!L[n]) { L[n] = { room: structuredClone(DEFAULT_ROOM), items: its.map((o, i) => withHZ({ id: i + 1, color: COLORS[o.kind], ...o })) }; ch = true; }
   if (ch) localStorage.setItem(KEY_LAYOUTS, JSON.stringify(L)); }
-bindActive(); syncRoomInputs(); syncLayouts(Object.keys(PRESETS)[0]); applyScope(); applySidebars(); renderAcct(); openShared();
+bindActive(); syncRoomInputs(); syncLayouts(Object.keys(PRESETS)[0]); applyScope(); applySidebars(); renderAcct(); initCollapsibles(); openShared();
 saveHome();
 </script>
 </body>

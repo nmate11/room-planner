@@ -19,7 +19,14 @@
   #divider:hover { background:#54aeff; }
   #elevPane { flex:1; display:flex; flex-direction:column; min-width:0; min-height:0; background:#fff; }
   #elevHead { display:flex; gap:4px; align-items:center; padding:6px 8px; border-bottom:1px solid var(--b); flex-wrap:wrap; }
-  #elevHead button.on { background:#ddf4ff; border-color:#54aeff; color:#0969da; font-weight:600; }
+  #elevHead button.on, .seg button.on { background:#ddf4ff; border-color:#54aeff; color:#0969da; font-weight:600; }
+  .seg { display:inline-flex; }
+  .seg button { border-radius:0; margin-left:-1px; }
+  .seg button:first-child { border-radius:6px 0 0 6px; margin-left:0; }
+  .seg button:last-child { border-radius:0 6px 6px 0; }
+  #panes.mode-plan #elevPane, #panes.mode-plan #divider, #panes.mode-wall #planPane, #panes.mode-wall #divider { display:none; }
+  #panes.mode-plan #planPane { flex:1 1 auto !important; }
+  .rotbtn:hover circle { fill:#ddf4ff; }
   #elev { flex:1; width:100%; min-height:0; touch-action:none; user-select:none; }
   #elevNote { padding:3px 8px 5px; }
   @media (max-width: 1250px) { #panes { flex-direction:column; } #planPane { flex-basis:50%; } #divider { cursor:row-resize; } }
@@ -62,6 +69,8 @@
 
   <main>
     <div id="toolbar">
+      <span id="modeSw" class="seg" title="Which views to show"><button data-mode="plan">Floor plan</button><button data-mode="wall">Wall view</button><button data-mode="both">Both</button></span>
+      <span class="sep"></span>
       <select id="layoutSel" style="width:auto"></select>
       <button id="lLoad">Load</button>
       <button id="lSave">Save layout as…</button>
@@ -75,15 +84,15 @@
       <button id="json">Export JSON</button>
       <button id="importBtn">Import JSON</button>
       <input id="importFile" type="file" accept=".json,application/json" hidden>
-      <span class="kbd">Drag to move · R / ⇧R rotate · arrows nudge (⇧ = 10 cm; in wall view ↑↓ = height) · Del delete · ⌘D duplicate · ⌘Z undo · hold Alt = no snapping · click a wall in the plan to face it</span>
+      <span class="kbd">Drag to move · R / ⇧R rotate · arrows nudge (⇧ = 10 cm; in Wall view ↑↓ = height) · Del delete · ⌘D duplicate · ⌘Z undo · hold Alt = no snapping<span id="hintWall"> · click a wall in the floor plan to show it in Wall view</span></span>
     </div>
     <div id="panes">
       <div id="planPane"><svg id="plan" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif"></svg></div>
       <div id="divider" title="Drag to resize"></div>
       <div id="elevPane">
         <div id="elevHead">
-          <span id="wallTabs"></span><span class="sep"></span>
-          <select id="depth" style="width:auto" title="Which items to show in the wall view">
+          <b style="margin-right:4px">Wall view</b><span id="wallTabs"></span><span class="sep"></span>
+          <select id="depth" style="width:auto" title="Which items to show in the Wall view">
             <option value="all">Show whole room</option><option value="100">Within 100 cm of wall</option><option value="60">Within 60 cm of wall</option><option value="30">Within 30 cm of wall</option>
           </select>
           <button id="pngElev">Export wall PNG</button>
@@ -442,7 +451,7 @@ function render() {
   // walls
   const WR = { top: [-T, -T, R.w + 2 * T, T], bottom: [-T, R.h, R.w + 2 * T, T], left: [-T, 0, T, R.h], right: [R.w, 0, T, R.h] };
   for (const [wn, [x, y, w, h]] of Object.entries(WR))
-    s += `<rect data-wall="${wn}" x="${x}" y="${y}" width="${w}" height="${h}" fill="${view.wall === wn ? '#0969da' : '#24292f'}" style="cursor:pointer"><title>Show the ${wn} wall in the wall view</title></rect>`;
+    s += `<rect data-wall="${wn}" x="${x}" y="${y}" width="${w}" height="${h}" fill="${view.wall === wn ? '#0969da' : '#24292f'}" style="cursor:pointer"><title>Show the ${wn} wall in Wall view</title></rect>`;
   const opening = (o) => {
     const L = o.wall === 'top' || o.wall === 'bottom';
     const [x, y] = o.wall === 'top' ? [o.pos, -T] : o.wall === 'bottom' ? [o.pos, R.h] : o.wall === 'left' ? [-T, o.pos] : [R.w, o.pos];
@@ -479,6 +488,7 @@ function render() {
     if (b.y0 > 1) s += dimLine(cx, 0, cx, b.y0, f1(b.y0));
     if (R.h - b.y1 > 1) s += dimLine(cx, b.y1, cx, R.h, f1(R.h - b.y1));
   }
+  if (sel && !drag) s += rotateButtons(sel);
   svg.innerHTML = s;
   // status
   const pct = Math.round((1 - A.used / A.area) * 100);
@@ -488,10 +498,25 @@ function render() {
   renderElev(A);
 }
 
-// ---------- wall view (elevation) ----------
+// floating rotate buttons on the selected item, constant on-screen size
+function rotateButtons(it) {
+  const ctm = svg.getScreenCTM();
+  if (!ctm || !ctm.a || svg.clientWidth === 0) return '';
+  const R = state.room, P = 55, r = 11 / ctm.a, b = aabb(it), gap = r * 1.35;
+  let y = b.y0 - gap;
+  if (y - r < -P) y = b.y1 + gap;
+  if (y + r > R.h + P) y = Math.max(b.y0 + gap, -P + r);
+  const x2 = Math.min(Math.max(b.x1 - r, -P + 3.4 * r), R.w + P - r), x1 = x2 - 2.4 * r;
+  const btn = (x, a, sym, tip) => `<g class="rotbtn" data-rot="${a}" style="cursor:pointer" transform="translate(${x} ${y})"><title>${tip}</title>
+    <circle r="${r}" fill="#fff" stroke="#0969da" stroke-width="${1.2 / ctm.a}"/>
+    <text y="${r * .42}" font-size="${r * 1.25}" text-anchor="middle" fill="#0969da" pointer-events="none">${sym}</text></g>`;
+  return btn(x1, 'rotl', '⟲', 'Rotate 90° left (⇧R)') + btn(x2, 'rotr', '⟳', 'Rotate 90° right (R)');
+}
+
+// ---------- Wall view (2D elevation of one wall) ----------
 const elev = $('#elev');
 let view = (() => { try { return JSON.parse(localStorage.getItem(KEY + '-view')) || {}; } catch { return {}; } })();
-view = { wall: 'left', depth: 'all', ...view };
+view = { wall: 'left', depth: 'all', mode: 'both', ...view };
 const saveView = () => localStorage.setItem(KEY + '-view', JSON.stringify(view));
 const WALL_NAME = { top: 'Top wall', right: 'Right wall', bottom: 'Bottom wall', left: 'Left wall' };
 function wallLabel(w) {
@@ -691,6 +716,8 @@ let drag = null;
 let activePane = 'plan';
 svg.addEventListener('pointerdown', e => {
   activePane = 'plan';
+  const rb = e.target.closest('[data-rot]');
+  if (rb) { e.preventDefault(); return action(rb.dataset.rot); }
   const wl = e.target.closest('[data-wall]');
   if (wl) { view.wall = wl.dataset.wall; saveView(); return render(); }
   const g = e.target.closest('[data-id]');
@@ -867,13 +894,25 @@ function exportPng(el, name) {
   };
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
 }
-$('#png').onclick = () => exportPng(svg, 'bedroom-layout.png');
-$('#pngElev').onclick = () => exportPng(elev, `bedroom-${view.wall}-wall.png`);
+$('#png').onclick = () => {
+  if (view.mode !== 'wall') exportPng(svg, 'room-floor-plan.png');
+  if (view.mode !== 'plan') exportPng(elev, `room-${view.wall}-wall.png`);
+};
+function applyMode() {
+  $('#panes').className = 'mode-' + view.mode;
+  $('#modeSw').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.mode === view.mode));
+  $('#hintWall').style.display = view.mode === 'wall' ? 'none' : '';
+  if (view.mode !== 'both') activePane = view.mode === 'wall' ? 'elev' : 'plan';
+  render();
+}
+$('#modeSw').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { view.mode = b.dataset.mode; saveView(); applyMode(); } });
+addEventListener('resize', () => render());
+$('#pngElev').onclick = () => exportPng(elev, `room-${view.wall}-wall.png`);
 
 { const L = layouts(); let ch = false;
   for (const [n, its] of Object.entries(PRESETS)) if (!L[n]) { L[n] = { room: structuredClone(DEFAULT_ROOM), items: its.map((o, i) => withHZ({ id: i + 1, color: COLORS[o.kind], ...o })) }; ch = true; }
   if (ch) localStorage.setItem(KEY_LAYOUTS, JSON.stringify(L)); }
-syncRoomInputs(); syncLayouts(Object.keys(PRESETS)[0]); renderAll();
+syncRoomInputs(); syncLayouts(Object.keys(PRESETS)[0]); renderAll(); applyMode();
 localStorage.setItem(KEY, last);
 </script>
 </body>

@@ -5,7 +5,10 @@ A to-scale room and furniture planner that runs in your browser, with a floor pl
 **Open it:** https://nmate11.github.io/room-planner/
 
 - **Whole home:** plan several rooms grouped under one home. Use the switcher at the top left to move between rooms or the whole home. In the whole-home view you add rooms and drag them into place (they snap together wall to wall); double-click a room to open it. Wall view is available inside a single room.
-- Set the room size, door, window and ceiling height on the right.
+- **Any room shape:** start from a rectangle, L or U, or click **Edit walls** to drag corners, add corners on any wall and delete them. Walls can be at any angle.
+- **Doors, windows and openings:** as many as you like per room, or none. Each one can be measured from either corner of its wall, and doors have a hinge side and open inward or outward.
+- **Connected rooms:** a door on a wall shared with another room automatically appears in that room too, including its swing.
+- Set the ceiling height and the snapping grid in Room settings on the right.
 - Add furniture from the palette, then drag it in the floor plan or in Wall view. Rotate the selected item with the ⟲ ⟳ buttons next to it, or press R.
 - The planner warns about collisions, a blocked door swing, blocked drawers or wardrobe doors, items taller than the ceiling, and furniture in front of the window.
 - **Share link:** copies a link that opens your current layout for anyone. The layout is packed into the link itself, so nothing is uploaded or stored on a server, and anyone with the link can see it. The recipient can save it to their own layouts.

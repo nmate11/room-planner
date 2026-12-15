@@ -11,6 +11,14 @@
   * { box-sizing: border-box; }
   html, body { margin:0; height:100%; font:13px/1.45 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; color:var(--fg); background:var(--bg); -webkit-font-smoothing:antialiased; }
   #app { display:grid; grid-template-columns: 236px 1fr 280px; height:100vh; }
+  #app.no-left { grid-template-columns: 0 1fr 280px; }
+  #app.no-right { grid-template-columns: 236px 1fr 0; }
+  #app.no-left.no-right { grid-template-columns: 0 1fr 0; }
+  #app.no-left aside#left, #app.no-right aside#right { display:none; }
+  aside#left { grid-column:1; } main { grid-column:2; } aside#right { grid-column:3; }
+  button.icon { padding:4px 6px; line-height:0; color:var(--mut); }
+  button.icon:hover { color:var(--fg); }
+  button.icon.off { color:var(--acc); border-color:var(--acc); background:var(--acc-soft); }
   aside { background:var(--panel); border-right:1px solid var(--b); overflow:auto; padding:18px 16px; }
   aside#right { border-right:0; border-left:1px solid var(--b); }
   main { display:flex; flex-direction:column; min-width:0; background:var(--canvas); }
@@ -91,6 +99,7 @@
 
   <main>
     <div id="toolbar">
+      <button id="tglLeft" class="icon" title="Hide library"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg></button>
       <span id="modeSw" class="seg" title="Which views to show"><button data-mode="plan">Floor plan</button><button data-mode="wall">Wall view</button><button data-mode="both">Both</button></span>
       <span class="sep"></span>
       <select id="layoutSel" style="width:auto"></select>
@@ -107,6 +116,7 @@
       <button id="importBtn">Import JSON</button>
       <input id="importFile" type="file" accept=".json,application/json" hidden>
       <span class="kbd">Drag to move · R / ⇧R rotate · arrows nudge (⇧ = 10 cm; in Wall view ↑↓ = height) · Del delete · ⌘D duplicate · ⌘Z undo · hold Alt = no snapping<span id="hintWall"> · click a wall in the floor plan to show it in Wall view</span></span>
+      <button id="tglRight" class="icon" title="Hide inspector"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
     </div>
     <div id="panes">
       <div id="planPane"><svg id="plan" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif"></svg></div>
@@ -928,6 +938,18 @@ $('#png').onclick = () => {
   if (view.mode !== 'wall') exportPng(svg, 'room-floor-plan.png');
   if (view.mode !== 'plan') exportPng(elev, `room-${view.wall}-wall.png`);
 };
+function applySidebars() {
+  const app = $('#app');
+  app.classList.toggle('no-left', view.hideLeft === true);
+  app.classList.toggle('no-right', view.hideRight === true);
+  $('#tglLeft').classList.toggle('off', view.hideLeft === true);
+  $('#tglRight').classList.toggle('off', view.hideRight === true);
+  $('#tglLeft').title = view.hideLeft ? 'Show library' : 'Hide library';
+  $('#tglRight').title = view.hideRight ? 'Show inspector' : 'Hide inspector';
+  render();
+}
+$('#tglLeft').onclick = () => { view.hideLeft = !view.hideLeft; saveView(); applySidebars(); };
+$('#tglRight').onclick = () => { view.hideRight = !view.hideRight; saveView(); applySidebars(); };
 function applyMode() {
   $('#panes').className = 'mode-' + view.mode;
   $('#modeSw').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.mode === view.mode));
@@ -942,7 +964,7 @@ $('#pngElev').onclick = () => exportPng(elev, `room-${view.wall}-wall.png`);
 { const L = layouts(); let ch = false;
   for (const [n, its] of Object.entries(PRESETS)) if (!L[n]) { L[n] = { room: structuredClone(DEFAULT_ROOM), items: its.map((o, i) => withHZ({ id: i + 1, color: COLORS[o.kind], ...o })) }; ch = true; }
   if (ch) localStorage.setItem(KEY_LAYOUTS, JSON.stringify(L)); }
-syncRoomInputs(); syncLayouts(Object.keys(PRESETS)[0]); renderAll(); applyMode();
+syncRoomInputs(); syncLayouts(Object.keys(PRESETS)[0]); renderAll(); applyMode(); applySidebars();
 localStorage.setItem(KEY, last);
 </script>
 </body>

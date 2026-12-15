@@ -79,6 +79,12 @@
   .swatch:hover { border-color:var(--fg); }
   .swatch.on { box-shadow:0 0 0 2px var(--bg), 0 0 0 3px var(--fg); }
   .swatch.custom { position:relative; overflow:hidden; background:conic-gradient(#e4b8b8, #ead7b4, #b9d8c2, #b8c4d6, #cdbbe9, #e4b8b8); display:block; }
+  #banner { display:none; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 14px; background:var(--acc-soft); border-bottom:1px solid var(--b); font-size:12.5px; }
+  #banner.show { display:flex; }
+  #banner.bad { background:#F6E3DE; color:var(--bad); }
+  #banner .msg { margin-right:auto; }
+  #toast { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:var(--fg); color:#fff; padding:7px 14px; border-radius:8px; font-size:12px; opacity:0; transition:opacity .2s; pointer-events:none; z-index:10; }
+  #toast.show { opacity:1; }
   .swatch.custom input { position:absolute; inset:0; opacity:0; cursor:pointer; padding:0; border:0; width:100%; height:100%; }
 </style>
 </head>
@@ -115,9 +121,11 @@
       <button id="json">Export JSON</button>
       <button id="importBtn">Import JSON</button>
       <input id="importFile" type="file" accept=".json,application/json" hidden>
+      <button id="share" title="Copy a link that opens this layout for anyone">Share link</button>
       <span class="kbd">Drag to move · R / ⇧R rotate · arrows nudge (⇧ = 10 cm; in Wall view ↑↓ = height) · Del delete · ⌘D duplicate · ⌘Z undo · hold Alt = no snapping<span id="hintWall"> · click a wall in the floor plan to show it in Wall view</span></span>
       <button id="tglRight" class="icon" title="Hide inspector"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
     </div>
+    <div id="banner"></div>
     <div id="panes">
       <div id="planPane"><svg id="plan" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif"></svg></div>
       <div id="divider" title="Drag to resize"></div>
@@ -159,6 +167,7 @@
   </aside>
 </div>
 
+<div id="toast"></div>
 <script>
 const KEY = 'room-planner-v2';
 const KEY_LAYOUTS = KEY + '-layouts';
@@ -938,6 +947,66 @@ $('#png').onclick = () => {
   if (view.mode !== 'wall') exportPng(svg, 'room-floor-plan.png');
   if (view.mode !== 'plan') exportPng(elev, `room-${view.wall}-wall.png`);
 };
+// ---------- share links (layout packed into the URL, no server) ----------
+const SITE = 'https://nmate11.github.io/room-planner/';
+const b64uEnc = bytes => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const b64uDec = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+async function packLayout(obj) {
+  const cs = new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  return b64uEnc(new Uint8Array(await new Response(cs).arrayBuffer()));
+}
+async function unpackLayout(code) {
+  const ds = new Blob([b64uDec(code)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return JSON.parse(await new Response(ds).text());
+}
+async function shareUrl(name) {
+  const code = await packLayout({ v: 1, name, room: state.room, items: state.items });
+  const base = location.protocol.startsWith('http') ? location.origin + location.pathname : SITE;
+  return base + '#layout=' + code;
+}
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+function banner(html, buttons = [], bad = false) {
+  const b = $('#banner');
+  b.className = 'show' + (bad ? ' bad' : '');
+  b.innerHTML = `<span class="msg">${html}</span>` + buttons.map(([t], i) => `<button data-bi="${i}">${t}</button>`).join('');
+  b.querySelectorAll('[data-bi]').forEach(x => x.onclick = () => buttons[+x.dataset.bi][1]());
+}
+const hideBanner = () => { $('#banner').className = ''; };
+$('#share').onclick = async () => {
+  const name = prompt('Name for the shared layout:', $('#layoutSel').value || 'My room');
+  if (name === null) return;
+  const url = await shareUrl(name.trim() || 'Shared layout');
+  try { await navigator.clipboard.writeText(url); toast('Share link copied to clipboard'); }
+  catch { prompt('Copy this link:', url); }
+};
+async function openShared() {
+  if (!location.hash.startsWith('#layout=')) return;
+  const code = location.hash.slice(8);
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    if (!/^[A-Za-z0-9_-]+$/.test(code)) throw 0;
+    const d = await unpackLayout(code);
+    if (!d || !d.room || !d.room.door || !d.room.win || !Array.isArray(d.items)) throw 0;
+    const name = String(d.name || 'Shared layout').slice(0, 80);
+    state = normalize({ room: d.room, items: d.items });
+    uid = Math.max(0, ...state.items.map(i => i.id)) + 1; selId = null;
+    commit(); syncRoomInputs(); renderAll();
+    banner(`Shared layout loaded: <b>${esc(name)}</b> · press ⌘Z to go back to what you had`, [
+      ['Save to my layouts', () => {
+        const L = layouts(); let n = name, i = 2;
+        while (L[n]) n = `${name} (${i++})`;
+        L[n] = structuredClone(state); localStorage.setItem(KEY_LAYOUTS, JSON.stringify(L)); syncLayouts(n);
+        banner(`Saved as <b>${esc(n)}</b> in your layouts.`, [['Dismiss', hideBanner]]);
+      }],
+      ['Dismiss', hideBanner],
+    ]);
+  } catch {
+    banner('This share link is invalid or incomplete. Nothing was changed.', [['Dismiss', hideBanner]], true);
+  }
+}
+addEventListener('hashchange', openShared);
+
 function applySidebars() {
   const app = $('#app');
   app.classList.toggle('no-left', view.hideLeft === true);
@@ -964,7 +1033,7 @@ $('#pngElev').onclick = () => exportPng(elev, `room-${view.wall}-wall.png`);
 { const L = layouts(); let ch = false;
   for (const [n, its] of Object.entries(PRESETS)) if (!L[n]) { L[n] = { room: structuredClone(DEFAULT_ROOM), items: its.map((o, i) => withHZ({ id: i + 1, color: COLORS[o.kind], ...o })) }; ch = true; }
   if (ch) localStorage.setItem(KEY_LAYOUTS, JSON.stringify(L)); }
-syncRoomInputs(); syncLayouts(Object.keys(PRESETS)[0]); renderAll(); applyMode(); applySidebars();
+syncRoomInputs(); syncLayouts(Object.keys(PRESETS)[0]); renderAll(); applyMode(); applySidebars(); openShared();
 localStorage.setItem(KEY, last);
 </script>
 </body>

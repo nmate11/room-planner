@@ -79,6 +79,14 @@
   .swatch:hover { border-color:var(--fg); }
   .swatch.on { box-shadow:0 0 0 2px var(--bg), 0 0 0 3px var(--fg); }
   .swatch.custom { position:relative; overflow:hidden; background:conic-gradient(#e4b8b8, #ead7b4, #b9d8c2, #b8c4d6, #cdbbe9, #e4b8b8); display:block; }
+  #app.home-mode #left .pal, #app.home-mode #left .custom { opacity:.35; pointer-events:none; }
+  #homeNote { display:none; margin-top:12px; padding:8px 10px; background:var(--acc-soft); border-radius:8px; color:var(--fg); }
+  #app.home-mode #homeNote { display:block; }
+  #app.home-mode #roomSettings, #app.home-mode #roomTools, #app.home-mode .kbd, #app.home-mode .roomOnly { display:none; }
+  #roomTools { display:contents; }
+  .pal button.on { background:var(--card); border-color:var(--b2); }
+  .seg button:disabled { opacity:.35; cursor:not-allowed; }
+  #roomSel { font-weight:600; width:auto; max-width:220px; }
   #banner { display:none; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 14px; background:var(--acc-soft); border-bottom:1px solid var(--b); font-size:12.5px; }
   #banner.show { display:flex; }
   #banner.bad { background:#F6E3DE; color:var(--bad); }
@@ -93,7 +101,9 @@
   <aside id="left">
     <h1>Room planner</h1>
     <div class="note">Plan a room to scale. Set your room size, door and window on the right, click an item to add it, then drag it into place.</div>
+    <div id="homeNote">You're viewing the whole home. Open a room (toolbar or double-click it) to add furniture.</div>
     <div id="palette" class="pal"></div>
+    <div class="custom">
     <h2>Custom item</h2>
     <label>Name<input id="cName" value="My item"></label>
     <div class="row"><label>Width (cm)<input id="cW" type="number" value="100"></label><label>Depth (cm)<input id="cD" type="number" value="50"></label></div>
@@ -101,21 +111,27 @@
       <label>Shape<select id="cK"><option value="box">Box</option><option value="round">Round</option><option value="rug">Rug (walk-on)</option><option value="wall">Wall-mounted</option></select></label></div>
     <div class="row"><label>Height (cm)<input id="cH" type="number" value="80"></label><label>Mounted at (cm)<input id="cZ" type="number" value="0"></label></div>
     <div class="btns"><button id="cAdd">Add custom item</button></div>
+    </div>
   </aside>
 
   <main>
     <div id="toolbar">
       <button id="tglLeft" class="icon" title="Hide library"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg></button>
+      <select id="roomSel" title="Switch between rooms or the whole home"></select>
+      <button id="addRoomBtn" title="Add a room to this home">+ Room</button>
+      <span class="sep"></span>
       <span id="modeSw" class="seg" title="Which views to show"><button data-mode="plan">Floor plan</button><button data-mode="wall">Wall view</button><button data-mode="both">Both</button></span>
       <span class="sep"></span>
+      <span id="roomTools">
       <select id="layoutSel" style="width:auto"></select>
       <button id="lLoad">Load</button>
       <button id="lSave">Save layout as…</button>
       <button id="lDel" class="danger">Delete layout</button>
       <span class="sep"></span>
+      </span>
       <button id="undo">Undo</button>
-      <button id="clear">Clear room</button>
-      <button id="starter">Starter layout</button>
+      <button id="clear" class="roomOnly">Clear room</button>
+      <button id="starter" class="roomOnly">Starter layout</button>
       <span class="sep"></span>
       <button id="png">Export PNG</button>
       <button id="json">Export JSON</button>
@@ -146,8 +162,10 @@
 
   <aside id="right">
     <div id="props"></div>
+    <div id="roomSettings">
     <h2>Room</h2>
     <div class="note">Inner dimensions of the room. Measure with a tape measure for the best results.</div>
+    <div class="row" style="grid-template-columns:1fr"><label>Room name<input id="rName"></label></div>
     <div class="row"><label>Width (cm)<input id="rW" type="number"></label><label>Depth (cm)<input id="rH" type="number"></label></div>
     <div class="row"><label>Ceiling height (cm)<input id="rC" type="number"></label><label>&nbsp;</label></div>
     <h2>Door</h2>
@@ -164,6 +182,7 @@
     <label class="chk"><input id="showGrid" type="checkbox"> Show grid</label>
     <label class="chk"><input id="showClr" type="checkbox"> Show clearance zones</label>
     <label class="chk"><input id="showDims" type="checkbox"> Show distances to walls</label>
+    </div>
   </aside>
 </div>
 
@@ -298,23 +317,53 @@ function normalize(s) {
 
 let uid = 1;
 const mk = o => withHZ({ id: uid++, color: COLORS[o.kind] || COLORS.box, ...o });
-let state = normalize(load() || { room: structuredClone(DEFAULT_ROOM), items: STARTER_ITEMS.map(mk) });
-uid = Math.max(0, ...state.items.map(i => i.id)) + 1;
-let selId = null;
-let hist = [], last = JSON.stringify(state);
-
+// ---------- home: a set of rooms, each with its own furniture ----------
+const KEY_HOME = 'room-planner-home-v1';
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
+function normalizeHome(h) {
+  h.name ||= 'My home';
+  h.rooms.forEach((r, i) => { r.id ??= i + 1; r.name ||= `Room ${i + 1}`; r.x ??= 0; r.y ??= 0; normalize(r); });
+  return h;
+}
+let home = (() => { try { return JSON.parse(localStorage.getItem(KEY_HOME)); } catch { return null; } })();
+if (!home || !Array.isArray(home.rooms) || !home.rooms.length) {
+  const old = load() || { room: structuredClone(DEFAULT_ROOM), items: STARTER_ITEMS.map(mk) };
+  home = { name: 'My home', rooms: [{ id: 1, name: 'Bedroom', x: 0, y: 0, room: old.room, items: old.items }] };
+}
+normalizeHome(home);
+let state = home.rooms[0]; // the active room; the rest of the app edits state.room / state.items
+const resetUid = () => { uid = Math.max(0, ...home.rooms.flatMap(r => r.items.map(i => i.id))) + 1; };
+resetUid();
+let selId = null, homeSel = null;
+let hist = [], last = JSON.stringify(home);
+const saveHome = () => localStorage.setItem(KEY_HOME, last);
 function commit() {
-  const now = JSON.stringify(state);
+  const now = JSON.stringify(home);
   if (now === last) return;
   hist.push(last); if (hist.length > 200) hist.shift();
-  last = now; localStorage.setItem(KEY, now);
+  last = now; saveHome();
 }
 function undo() {
   if (!hist.length) return;
-  last = hist.pop(); state = JSON.parse(last); localStorage.setItem(KEY, last);
+  last = hist.pop(); home = JSON.parse(last); saveHome();
+  bindActive(); resetUid();
   if (!state.items.find(i => i.id === selId)) selId = null;
-  syncRoomInputs(); renderAll();
+  if (!home.rooms.find(r => r.id === homeSel)) homeSel = null;
+  syncRoomInputs(); refreshRoomSel(); renderAll();
+}
+function setRoomContent(s) { state.room = s.room; state.items = s.items; normalize(state); resetUid(); }
+function clampOpenings(R) {
+  for (const o of [R.door, R.win]) {
+    const len = o.wall === 'top' || o.wall === 'bottom' ? R.w : R.h;
+    o.w = Math.min(o.w, len); o.pos = Math.max(0, Math.min(o.pos, len - o.w));
+  }
+}
+function newRoom(id, name, w, h, x, y) {
+  const room = structuredClone(DEFAULT_ROOM); room.w = w; room.h = h;
+  room.door = { ...room.door, wall: 'top', pos: 20, hinge: 'start' };
+  room.win = { ...room.win, wall: 'bottom', pos: 30, w: 150 };
+  clampOpenings(room);
+  return { id, name, x, y, room, items: [] };
 }
 
 // ---------- geometry ----------
@@ -432,7 +481,7 @@ function itemSVG(it, st) {
   const sw = st.sel ? 2.2 : st.bad || st.warn ? 1.8 : 0.8;
   let g = '';
   const cl = clrLocal(it);
-  if (state.room.showClr && cl)
+  if (state.room.showClr && cl && !st.noClr)
     g += `<polygon points="${cl.map(p => p.join(',')).join(' ')}" fill="url(#hatch)" stroke="#B98A2E" stroke-width="0.6" stroke-dasharray="3 3"/>`;
   if (it.kind === 'rug') {
     const round = it.name.toLowerCase().includes('round');
@@ -479,24 +528,13 @@ function dimLine(x1, y1, x2, y2, txt, col = '#B7794F', mk = 'arr') {
     <text x="${mx}" y="${my + 3.5}" font-size="9" text-anchor="middle" fill="${col}">${txt}</text></g>`;
 }
 
-function render() {
-  const R = state.room, P = 55, A = analyze();
-  svg.setAttribute('viewBox', `${-P} ${-P} ${R.w + 2 * P} ${R.h + 2 * P}`);
-  let s = `<defs>
-    <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#F6EBD3" fill-opacity=".5"/><line x1="0" y1="0" x2="0" y2="6" stroke="#C9A55A" stroke-width="1" stroke-opacity=".5"/></pattern>
-    <marker id="arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#B7794F"/></marker>
-  </defs>`;
-  s += `<rect x="${-P}" y="${-P}" width="${R.w + 2 * P}" height="${R.h + 2 * P}" fill="#FAF9F6" data-bg="1"/>`;
-  s += `<rect x="0" y="0" width="${R.w}" height="${R.h}" fill="#F1ECE3" data-bg="1"/>`;
-  if (R.showGrid) {
-    const step = 10;
-    for (let x = step; x < R.w; x += step) s += `<line x1="${x}" y1="0" x2="${x}" y2="${R.h}" stroke="${x % 50 ? '#E8E2D7' : '#D9D0C1'}" stroke-width="${x % 100 ? .4 : .9}" pointer-events="none"/>`;
-    for (let y = step; y < R.h; y += step) s += `<line x1="0" y1="${y}" x2="${R.w}" y2="${y}" stroke="${y % 50 ? '#E8E2D7' : '#D9D0C1'}" stroke-width="${y % 100 ? .4 : .9}" pointer-events="none"/>`;
-  }
+function roomShellSVG(R, interactive) {
+  let s = '';
   // walls
   const WR = { top: [-T, -T, R.w + 2 * T, T], bottom: [-T, R.h, R.w + 2 * T, T], left: [-T, 0, T, R.h], right: [R.w, 0, T, R.h] };
   for (const [wn, [x, y, w, h]] of Object.entries(WR))
-    s += `<rect data-wall="${wn}" x="${x}" y="${y}" width="${w}" height="${h}" fill="${view.wall === wn ? '#B7794F' : '#3B3733'}" style="cursor:pointer"><title>Show the ${wn} wall in Wall view</title></rect>`;
+    s += interactive ? `<rect data-wall="${wn}" x="${x}" y="${y}" width="${w}" height="${h}" fill="${view.wall === wn ? '#B7794F' : '#3B3733'}" style="cursor:pointer"><title>Show the ${wn} wall in Wall view</title></rect>`
+                     : `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#3B3733"/>`;
   const opening = (o) => {
     const L = o.wall === 'top' || o.wall === 'bottom';
     const [x, y] = o.wall === 'top' ? [o.pos, -T] : o.wall === 'bottom' ? [o.pos, R.h] : o.wall === 'left' ? [-T, o.pos] : [R.w, o.pos];
@@ -511,6 +549,67 @@ function render() {
   s += `<path d="M${dg.sector.map(p => p.join(' ')).join('L')}Z" fill="#B7794F" fill-opacity=".06" stroke="none" pointer-events="none"/>`;
   s += `<polyline points="${dg.arc.map(p => p.join(',')).join(' ')}" fill="none" stroke="#7D776F" stroke-width=".7" stroke-dasharray="4 3" pointer-events="none"/>`;
   s += `<line x1="${dg.hinge[0]}" y1="${dg.hinge[1]}" x2="${leaf[0]}" y2="${leaf[1]}" stroke="#3B3733" stroke-width="2.5" pointer-events="none"/>`;
+  return s;
+}
+
+function render() { if (isHome()) return renderHome(); renderRoom(); }
+
+function homeBounds() {
+  const rs = home.rooms;
+  return { x0: Math.min(...rs.map(r => r.x)) - T, y0: Math.min(...rs.map(r => r.y)) - T,
+           x1: Math.max(...rs.map(r => r.x + r.room.w)) + T, y1: Math.max(...rs.map(r => r.y + r.room.h)) + T };
+}
+function homeIssues() {
+  const msgs = [], rs = home.rooms;
+  for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
+    const a = rs[i], b = rs[j];
+    if (a.x < b.x + b.room.w - .5 && b.x < a.x + a.room.w - .5 && a.y < b.y + b.room.h - .5 && b.y < a.y + a.room.h - .5) msgs.push(`${a.name} overlaps ${b.name}`);
+  }
+  return msgs;
+}
+function renderHome() {
+  const b = homeBounds(), P = 60, keep = state;
+  const vb = [b.x0 - P, b.y0 - P, b.x1 - b.x0 + 2 * P, b.y1 - b.y0 + 2 * P];
+  svg.setAttribute('viewBox', vb.join(' '));
+  let s = `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="none"/></pattern></defs>`;
+  s += `<rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}" fill="#FAF9F6" data-bg="1"/>`;
+  let labels = '';
+  for (const r of home.rooms) {
+    state = r;
+    const R = r.room, sel = r.id === homeSel;
+    let g = `<rect x="0" y="0" width="${R.w}" height="${R.h}" fill="${sel ? '#F3E8DF' : '#F1ECE3'}"/>`;
+    g += roomShellSVG(R, false);
+    const ordered = [...r.items].sort((a, c) => (a.kind === 'rug' ? -1e4 : a.z) - (c.kind === 'rug' ? -1e4 : c.z));
+    for (const it of ordered) g += itemSVG(it, { noClr: true });
+    if (sel) g += `<rect x="${-T}" y="${-T}" width="${R.w + 2 * T}" height="${R.h + 2 * T}" fill="none" stroke="#B7794F" stroke-width="3"/>`;
+    s += `<g data-room="${r.id}" transform="translate(${r.x} ${r.y})" style="cursor:move">${g}</g>`;
+    const fs = Math.max(10, Math.min(24, Math.min(R.w, R.h) / 9)), cx = r.x + R.w / 2, cy = r.y + R.h / 2;
+    labels += `<g pointer-events="none" text-anchor="middle" paint-order="stroke" stroke="#FAF9F6" stroke-width="4" stroke-linejoin="round">
+      <text x="${cx}" y="${cy}" font-size="${fs}" font-weight="600" fill="#2B2926">${esc(r.name)}</text>
+      <text x="${cx}" y="${cy + fs * 1.15}" font-size="${fs * .62}" fill="#7D776F">${(R.w / 100).toFixed(2)} × ${(R.h / 100).toFixed(2)} m · ${(R.w * R.h / 1e4).toFixed(1)} m²</text></g>`;
+  }
+  state = keep;
+  svg.innerHTML = s + labels;
+  const total = home.rooms.reduce((t, r) => t + r.room.w * r.room.h, 0), iss = homeIssues();
+  $('#status').innerHTML = `<b>${esc(home.name)}</b> · ${home.rooms.length} room${home.rooms.length > 1 ? 's' : ''} · total floor <b>${(total / 1e4).toFixed(1)} m²</b> · ${home.rooms.reduce((t, r) => t + r.items.length, 0)} items<br>` +
+    (iss.length ? iss.map(m => `<span class="msg-warn">⚠️ ${esc(m)}</span>`).join('<br>') : `<span class="msg-ok">✓ Rooms don't overlap · drag rooms to arrange them, double-click a room to open it</span>`);
+}
+
+function renderRoom() {
+  const R = state.room, P = 55, A = analyze();
+  svg.setAttribute('viewBox', `${-P} ${-P} ${R.w + 2 * P} ${R.h + 2 * P}`);
+  let s = `<defs>
+    <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#F6EBD3" fill-opacity=".5"/><line x1="0" y1="0" x2="0" y2="6" stroke="#C9A55A" stroke-width="1" stroke-opacity=".5"/></pattern>
+    <marker id="arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#B7794F"/></marker>
+  </defs>`;
+  s += `<rect x="${-P}" y="${-P}" width="${R.w + 2 * P}" height="${R.h + 2 * P}" fill="#FAF9F6" data-bg="1"/>`;
+  s += `<rect x="0" y="0" width="${R.w}" height="${R.h}" fill="#F1ECE3" data-bg="1"/>`;
+  if (R.showGrid) {
+    const step = 10;
+    for (let x = step; x < R.w; x += step) s += `<line x1="${x}" y1="0" x2="${x}" y2="${R.h}" stroke="${x % 50 ? '#E8E2D7' : '#D9D0C1'}" stroke-width="${x % 100 ? .4 : .9}" pointer-events="none"/>`;
+    for (let y = step; y < R.h; y += step) s += `<line x1="0" y1="${y}" x2="${R.w}" y2="${y}" stroke="${y % 50 ? '#E8E2D7' : '#D9D0C1'}" stroke-width="${y % 100 ? .4 : .9}" pointer-events="none"/>`;
+  }
+  s += roomShellSVG(R, true);
   // labels outside walls
   const lblDoor = wallMap(R.door.wall, R.door.pos + R.door.w / 2, -T - 8), lblWin = wallMap(R.win.wall, R.win.pos + R.win.w / 2, -T - 8);
   s += `<text x="${lblDoor[0]}" y="${lblDoor[1] + 3}" font-size="9" text-anchor="middle" fill="#7D776F">door → hall</text>`;
@@ -561,7 +660,9 @@ function rotateButtons(it) {
 // ---------- Wall view (2D elevation of one wall) ----------
 const elev = $('#elev');
 let view = (() => { try { return JSON.parse(localStorage.getItem(KEY + '-view')) || {}; } catch { return {}; } })();
-view = { wall: 'left', depth: 'all', mode: 'both', ...view };
+view = { wall: 'left', depth: 'all', mode: 'both', scope: 'room', room: null, ...view };
+const isHome = () => view.scope === 'home';
+function bindActive() { state = home.rooms.find(r => r.id === view.room) || home.rooms[0]; view.room = state.id; }
 const saveView = () => localStorage.setItem(KEY + '-view', JSON.stringify(view));
 const WALL_NAME = { top: 'Top wall', right: 'Right wall', bottom: 'Bottom wall', left: 'Left wall' };
 function wallLabel(w) {
@@ -689,7 +790,62 @@ function renderElev(A = analyze()) {
 }
 
 // ---------- properties panel ----------
+function renderHomeProps() {
+  const el = $('#props'), r = home.rooms.find(x => x.id === homeSel);
+  const total = home.rooms.reduce((t, x) => t + x.room.w * x.room.h, 0);
+  el.innerHTML = `<h2 style="margin-top:0">Home</h2>
+    <label>Home name<input id="hName" value="${esc(home.name)}"></label>
+    <div class="note" style="margin-top:6px">${home.rooms.length} room${home.rooms.length > 1 ? 's' : ''} · ${(total / 1e4).toFixed(1)} m² total</div>
+    <h2>Rooms</h2>
+    <div class="pal">${home.rooms.map(x => `<button data-r="${x.id}" class="${x.id === homeSel ? 'on' : ''}" title="Click to select, double-click to open"><i class="sw" style="background:#F1ECE3"></i><span class="nm">${esc(x.name)}<span class="dim">${f1(x.room.w)} × ${f1(x.room.h)} cm · ${(x.room.w * x.room.h / 1e4).toFixed(1)} m² · ${x.items.length} items</span></span></button>`).join('')}</div>
+    ${r ? `<h2>Selected room</h2>
+      <label>Name<input data-rk="name" value="${esc(r.name)}"></label>
+      <div class="row"><label>Width (cm)<input data-rk="w" type="number" value="${r.room.w}"></label><label>Depth (cm)<input data-rk="h" type="number" value="${r.room.h}"></label></div>
+      <div class="row"><label>Position X (cm)<input data-rk="x" type="number" value="${f1(r.x)}"></label><label>Position Y (cm)<input data-rk="y" type="number" value="${f1(r.y)}"></label></div>
+      <div class="btns"><button data-ra="open">Open room</button><button data-ra="dup">Duplicate</button><button data-ra="del" class="danger">Delete room</button></div>`
+      : `<div class="note" style="margin-top:8px">Click a room to select it, double-click to open it. Drag rooms to arrange them; they snap together wall to wall.</div>`}
+    <h2>Add room</h2>
+    <label>Name<input id="nrName" value="Room ${home.rooms.length + 1}"></label>
+    <div class="row"><label>Width (cm)<input id="nrW" type="number" value="300"></label><label>Depth (cm)<input id="nrH" type="number" value="300"></label></div>
+    <div class="btns"><button id="nrAdd">Add room</button></div>`;
+  $('#hName').onchange = e => { home.name = e.target.value.trim() || 'My home'; commit(); refreshRoomSel(); renderAll(); };
+  el.querySelectorAll('[data-r]').forEach(b => {
+    b.onclick = () => { homeSel = +b.dataset.r; renderAll(); };
+    b.ondblclick = () => openRoom(+b.dataset.r);
+  });
+  el.querySelectorAll('[data-rk]').forEach(inp => inp.onchange = () => {
+    const k = inp.dataset.rk;
+    if (k === 'name') r.name = inp.value.trim() || r.name;
+    else { const v = parseFloat(inp.value); if (!isFinite(v)) return renderProps();
+      if (k === 'w' || k === 'h') { r.room[k] = Math.max(50, v); clampOpenings(r.room); } else r[k] = v; }
+    commit(); refreshRoomSel(); renderAll();
+  });
+  el.querySelectorAll('[data-ra]').forEach(b => b.onclick = () => {
+    const a = b.dataset.ra;
+    if (a === 'open') return openRoom(r.id);
+    if (a === 'dup') {
+      const c = structuredClone(r); c.id = Math.max(...home.rooms.map(x => x.id)) + 1; c.name = r.name + ' copy';
+      c.x = Math.max(...home.rooms.map(x => x.x + x.room.w)) + T; c.y = r.y;
+      home.rooms.push(c); homeSel = c.id;
+    }
+    if (a === 'del') {
+      if (home.rooms.length === 1) return alert('A home needs at least one room.');
+      if (!confirm(`Delete "${r.name}" and all its furniture? (⌘Z undoes it)`)) return;
+      home.rooms = home.rooms.filter(x => x !== r); homeSel = null; bindActive();
+    }
+    commit(); refreshRoomSel(); renderAll();
+  });
+  $('#nrAdd').onclick = () => {
+    const w = parseFloat($('#nrW').value), h = parseFloat($('#nrH').value);
+    if (!(w >= 50 && h >= 50)) return alert('Enter a width and depth of at least 50 cm');
+    const id = Math.max(...home.rooms.map(x => x.id)) + 1;
+    const x = Math.max(...home.rooms.map(q => q.x + q.room.w)) + T, y = Math.min(...home.rooms.map(q => q.y));
+    home.rooms.push(newRoom(id, $('#nrName').value.trim() || `Room ${id}`, w, h, x, y));
+    homeSel = id; commit(); refreshRoomSel(); renderAll();
+  };
+}
 function renderProps() {
+  if (isHome()) return renderHomeProps();
   const it = state.items.find(i => i.id === selId), el = $('#props');
   if (!it) { el.innerHTML = `<h2 style="margin-top:0">Inspector</h2><div class="note">Click a piece of furniture to edit it. The <b>front</b> is the side with the thick line, or the foot end of a bed. The hatched zone is the free space it needs: door swing, a pulled-out chair, or the MALM storage boxes (62 cm, switch the side if you put them on the other side).</div>`; return; }
   el.innerHTML = `<h2 style="margin-top:0">Inspector</h2>
@@ -761,10 +917,28 @@ function snapPos(it, cx, cy, noMagnet) {
 
 // ---------- interaction ----------
 function svgPt(e) { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
-let drag = null;
+let drag = null, hdrag = null, lastRoomDown = { id: null, t: 0 };
 let activePane = 'plan';
+function snapRoom(r, x, y) {
+  const M = 15, w = r.room.w, h = r.room.h, xs = [], ys = [];
+  for (const o of home.rooms) if (o !== r) {
+    xs.push(o.x - T - w, o.x + o.room.w + T, o.x, o.x + o.room.w - w);
+    ys.push(o.y - T - h, o.y + o.room.h + T, o.y, o.y + o.room.h - h);
+  }
+  const pick = (v, c) => { let best = null; for (const e of c) { const d = Math.abs(v - e); if (d < M && (!best || d < best.d)) best = { d, e }; } return best ? best.e : Math.round(v / 5) * 5; };
+  return [pick(x, xs), pick(y, ys)];
+}
 svg.addEventListener('pointerdown', e => {
   activePane = 'plan';
+  if (isHome()) {
+    const g = e.target.closest('[data-room]');
+    if (!g) { if (homeSel !== null) { homeSel = null; renderAll(); } return; }
+    const r = home.rooms.find(x => x.id === +g.dataset.room), p = svgPt(e), now = performance.now();
+    if (lastRoomDown.id === r.id && now - lastRoomDown.t < 400) { lastRoomDown = { id: null, t: 0 }; return openRoom(r.id); }
+    lastRoomDown = { id: r.id, t: now };
+    homeSel = r.id; hdrag = { r, dx: r.x - p.x, dy: r.y - p.y };
+    svg.setPointerCapture(e.pointerId); return renderAll();
+  }
   const rb = e.target.closest('[data-rot]');
   if (rb) { e.preventDefault(); return action(rb.dataset.rot); }
   const wl = e.target.closest('[data-wall]');
@@ -776,13 +950,18 @@ svg.addEventListener('pointerdown', e => {
   svg.setPointerCapture(e.pointerId); renderAll();
 });
 svg.addEventListener('pointermove', e => {
+  if (hdrag) {
+    const p = svgPt(e), r = hdrag.r, raw = [p.x + hdrag.dx, p.y + hdrag.dy];
+    [r.x, r.y] = e.altKey ? raw : snapRoom(r, raw[0], raw[1]);
+    return render();
+  }
   if (!drag) return;
   const p = svgPt(e), it = drag.it;
   const raw = [p.x + drag.dx, p.y + drag.dy];
   [it.x, it.y] = e.altKey ? raw : snapPos(it, raw[0], raw[1]);
   drag.moved = true; render(); syncXY();
 });
-const endDrag = () => { if (drag) { drag = null; commit(); } };
+const endDrag = () => { if (drag) { drag = null; commit(); } if (hdrag) { hdrag = null; commit(); renderProps(); } };
 svg.addEventListener('pointerup', endDrag); svg.addEventListener('pointercancel', endDrag);
 
 function snapZ(it, z, free) {
@@ -835,6 +1014,14 @@ document.addEventListener('keydown', e => {
   if (e.target.matches('input, select, textarea')) return;
   const mod = e.metaKey || e.ctrlKey;
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); return undo(); }
+  if (isHome()) {
+    const r = home.rooms.find(x => x.id === homeSel); if (!r) return;
+    if (e.key === 'Enter') return openRoom(r.id);
+    if (e.key === 'Escape') { homeSel = null; return renderAll(); }
+    const st = e.shiftKey ? 10 : 1, mv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key];
+    if (mv) { e.preventDefault(); r.x += mv[0]; r.y += mv[1]; commit(); renderAll(); }
+    return;
+  }
   const it = state.items.find(i => i.id === selId); if (!it) return;
   if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); return action('dup'); }
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return action('del'); }
@@ -851,6 +1038,7 @@ document.addEventListener('keydown', e => {
 });
 
 function addItem(o) {
+  if (isHome()) return toast('Open a room to add furniture');
   const it = mk({ x: state.room.w / 2, y: state.room.h / 2, rot: 0, ...o });
   const desk = /monitor/i.test(it.name) && state.items.find(i => i.kind === 'desk');
   if (desk) { // monitor goes on the desk, near its back edge
@@ -885,6 +1073,7 @@ $('#cAdd').onclick = () => {
 // ---------- room settings ----------
 function syncRoomInputs() {
   const R = state.room;
+  $('#rName').value = state.name || '';
   $('#rW').value = R.w; $('#rH').value = R.h; $('#rC').value = R.ceiling; $('#dH').value = R.door.h; $('#wS').value = R.win.sill; $('#wT').value = R.win.head;
   $('#dWall').value = R.door.wall; $('#dHinge').value = R.door.hinge; $('#dPos').value = R.door.pos; $('#dW').value = R.door.w;
   $('#wWall').value = R.win.wall; $('#wPos').value = R.win.pos; $('#wW').value = R.win.w;
@@ -899,9 +1088,10 @@ function readRoom() {
   R.win.head = Math.max(R.win.sill + 10, Math.min(n('#wT'), R.ceiling));
   R.win.pos = Math.min(n('#wPos'), wallLen(R.win.wall) - R.win.w);
   R.grid = n('#grid'); R.showGrid = $('#showGrid').checked; R.showClr = $('#showClr').checked; R.showDims = $('#showDims').checked;
-  syncRoomInputs(); commit(); render();
+  state.name = $('#rName').value.trim() || state.name;
+  syncRoomInputs(); commit(); refreshRoomSel(); render();
 }
-document.querySelectorAll('#right > .row input, #right > .row select, #right > label.chk input').forEach(i => i.addEventListener('change', readRoom));
+document.querySelectorAll('#roomSettings .row input, #roomSettings .row select, #roomSettings label.chk input').forEach(i => i.addEventListener('change', readRoom));
 
 // ---------- toolbar ----------
 const layouts = () => { try { return JSON.parse(localStorage.getItem(KEY_LAYOUTS)) || {}; } catch { return {}; } };
@@ -911,11 +1101,11 @@ function syncLayouts(sel) {
 }
 $('#lSave').onclick = () => {
   const name = prompt('Layout name:', `Layout ${Object.keys(layouts()).length + 1}`); if (!name) return;
-  const L = layouts(); L[name] = state; localStorage.setItem(KEY_LAYOUTS, JSON.stringify(L)); syncLayouts(name);
+  const L = layouts(); L[name] = { room: state.room, items: state.items }; localStorage.setItem(KEY_LAYOUTS, JSON.stringify(L)); syncLayouts(name);
 };
 $('#lLoad').onclick = () => {
   const L = layouts(), n = $('#layoutSel').value; if (!L[n]) return;
-  state = normalize(structuredClone(L[n])); uid = Math.max(0, ...state.items.map(i => i.id)) + 1; selId = null; commit(); syncRoomInputs(); renderAll();
+  setRoomContent(structuredClone(L[n])); selId = null; commit(); syncRoomInputs(); renderAll();
 };
 $('#lDel').onclick = () => {
   const L = layouts(), n = $('#layoutSel').value; if (!L[n] || !confirm(`Delete layout "${n}"?`)) return;
@@ -925,17 +1115,29 @@ $('#undo').onclick = undo;
 $('#clear').onclick = () => { if (!confirm('Remove all furniture?')) return; state.items = []; selId = null; commit(); renderAll(); };
 $('#starter').onclick = () => { state.items = STARTER_ITEMS.map(mk); selId = null; commit(); renderAll(); };
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
-$('#json').onclick = () => download(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), 'bedroom-layout.json');
+const fileName = n => String(n).replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'layout';
+$('#json').onclick = () => isHome()
+  ? download(new Blob([JSON.stringify({ home }, null, 2)], { type: 'application/json' }), fileName(home.name) + '.json')
+  : download(new Blob([JSON.stringify({ name: state.name, room: state.room, items: state.items }, null, 2)], { type: 'application/json' }), fileName(state.name) + '.json');
 $('#importBtn').onclick = () => $('#importFile').click();
 $('#importFile').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  try { const s = JSON.parse(await f.text()); if (!s.room || !Array.isArray(s.items)) throw 0; state = normalize(s); uid = Math.max(0, ...s.items.map(i => i.id)) + 1; selId = null; commit(); syncRoomInputs(); renderAll(); }
+  try {
+    const s = JSON.parse(await f.text());
+    if (s.home && Array.isArray(s.home.rooms) && s.home.rooms.length) {
+      if (confirm(`Replace your whole home with "${s.home.name || 'imported home'}"? (⌘Z undoes it)`)) loadHome(s.home);
+    } else {
+      if (!s.room || !Array.isArray(s.items)) throw 0;
+      if (isHome()) openRoom(view.room);
+      setRoomContent(s); selId = null; commit(); syncRoomInputs(); renderAll();
+    }
+  }
   catch { alert('Not a valid layout file'); }
   e.target.value = '';
 };
 function exportPng(el, name) {
-  const keep = selId; selId = null; render();
-  const xml = new XMLSerializer().serializeToString(el); selId = keep; render();
+  const keep = selId, keepH = homeSel; selId = null; homeSel = null; render();
+  const xml = new XMLSerializer().serializeToString(el); selId = keep; homeSel = keepH; render();
   const vb = el.viewBox.baseVal, k = 3, img = new Image();
   img.onload = () => {
     const c = document.createElement('canvas'); c.width = vb.width * k; c.height = vb.height * k;
@@ -944,8 +1146,9 @@ function exportPng(el, name) {
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
 }
 $('#png').onclick = () => {
-  if (view.mode !== 'wall') exportPng(svg, 'room-floor-plan.png');
-  if (view.mode !== 'plan') exportPng(elev, `room-${view.wall}-wall.png`);
+  if (isHome()) return exportPng(svg, fileName(home.name) + '-floor-plan.png');
+  if (view.mode !== 'wall') exportPng(svg, fileName(state.name) + '-floor-plan.png');
+  if (view.mode !== 'plan') exportPng(elev, `${fileName(state.name)}-${view.wall}-wall.png`);
 };
 // ---------- share links (layout packed into the URL, no server) ----------
 const SITE = 'https://nmate11.github.io/room-planner/';
@@ -960,7 +1163,7 @@ async function unpackLayout(code) {
   return JSON.parse(await new Response(ds).text());
 }
 async function shareUrl(name) {
-  const code = await packLayout({ v: 1, name, room: state.room, items: state.items });
+  const code = await packLayout(isHome() ? { v: 2, name, home } : { v: 1, name, room: state.room, items: state.items });
   const base = location.protocol.startsWith('http') ? location.origin + location.pathname : SITE;
   return base + '#layout=' + code;
 }
@@ -974,7 +1177,7 @@ function banner(html, buttons = [], bad = false) {
 }
 const hideBanner = () => { $('#banner').className = ''; };
 $('#share').onclick = async () => {
-  const name = prompt('Name for the shared layout:', $('#layoutSel').value || 'My room');
+  const name = prompt(isHome() ? 'Name for the shared home:' : 'Name for the shared layout:', isHome() ? home.name : (state.name || $('#layoutSel').value || 'My room'));
   if (name === null) return;
   const url = await shareUrl(name.trim() || 'Shared layout');
   try { await navigator.clipboard.writeText(url); toast('Share link copied to clipboard'); }
@@ -987,16 +1190,21 @@ async function openShared() {
   try {
     if (!/^[A-Za-z0-9_-]+$/.test(code)) throw 0;
     const d = await unpackLayout(code);
+    const name = String(d && d.name || 'Shared layout').slice(0, 80);
+    if (d && d.home && Array.isArray(d.home.rooms) && d.home.rooms.length && d.home.rooms.every(r => r.room && r.room.door && r.room.win && Array.isArray(r.items))) {
+      if (!confirm(`Open the shared home "${name}"? It replaces your current home (⌘Z undoes it).`)) return;
+      loadHome(d.home);
+      return banner(`Shared home loaded: <b>${esc(name)}</b> · press ⌘Z to go back to what you had`, [['Dismiss', hideBanner]]);
+    }
     if (!d || !d.room || !d.room.door || !d.room.win || !Array.isArray(d.items)) throw 0;
-    const name = String(d.name || 'Shared layout').slice(0, 80);
-    state = normalize({ room: d.room, items: d.items });
-    uid = Math.max(0, ...state.items.map(i => i.id)) + 1; selId = null;
+    if (isHome()) openRoom(view.room);
+    setRoomContent({ room: d.room, items: d.items }); selId = null;
     commit(); syncRoomInputs(); renderAll();
     banner(`Shared layout loaded: <b>${esc(name)}</b> · press ⌘Z to go back to what you had`, [
       ['Save to my layouts', () => {
         const L = layouts(); let n = name, i = 2;
         while (L[n]) n = `${name} (${i++})`;
-        L[n] = structuredClone(state); localStorage.setItem(KEY_LAYOUTS, JSON.stringify(L)); syncLayouts(n);
+        L[n] = structuredClone({ room: state.room, items: state.items }); localStorage.setItem(KEY_LAYOUTS, JSON.stringify(L)); syncLayouts(n);
         banner(`Saved as <b>${esc(n)}</b> in your layouts.`, [['Dismiss', hideBanner]]);
       }],
       ['Dismiss', hideBanner],
@@ -1020,12 +1228,40 @@ function applySidebars() {
 $('#tglLeft').onclick = () => { view.hideLeft = !view.hideLeft; saveView(); applySidebars(); };
 $('#tglRight').onclick = () => { view.hideRight = !view.hideRight; saveView(); applySidebars(); };
 function applyMode() {
-  $('#panes').className = 'mode-' + view.mode;
-  $('#modeSw').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.mode === view.mode));
-  $('#hintWall').style.display = view.mode === 'wall' ? 'none' : '';
-  if (view.mode !== 'both') activePane = view.mode === 'wall' ? 'elev' : 'plan';
+  const m = isHome() ? 'plan' : view.mode;
+  $('#panes').className = 'mode-' + m;
+  $('#modeSw').querySelectorAll('button').forEach(b => {
+    b.classList.toggle('on', b.dataset.mode === m);
+    b.disabled = isHome() && b.dataset.mode !== 'plan';
+    b.title = b.disabled ? 'Wall view is available when a single room is open' : '';
+  });
+  $('#hintWall').style.display = m === 'wall' ? 'none' : '';
+  if (m !== 'both') activePane = m === 'wall' ? 'elev' : 'plan';
   render();
 }
+function refreshRoomSel() {
+  $('#roomSel').innerHTML = `<option value="home">🏠 ${esc(home.name)} · whole home</option>` +
+    home.rooms.map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('');
+  $('#roomSel').value = isHome() ? 'home' : String(view.room);
+}
+function applyScope() {
+  $('#app').classList.toggle('home-mode', isHome());
+  refreshRoomSel(); applyMode(); renderProps();
+}
+function openRoom(id) {
+  view.scope = 'room'; view.room = id; saveView(); bindActive();
+  selId = null; syncRoomInputs(); applyScope();
+}
+function openHome() {
+  view.scope = 'home'; saveView(); homeSel = view.room; selId = null; applyScope();
+}
+function loadHome(h) {
+  home = normalizeHome(structuredClone(h)); resetUid();
+  view.scope = 'home'; view.room = home.rooms[0].id; homeSel = null; selId = null; saveView(); bindActive();
+  commit(); syncRoomInputs(); applyScope();
+}
+$('#roomSel').onchange = e => e.target.value === 'home' ? openHome() : openRoom(+e.target.value);
+$('#addRoomBtn').onclick = () => { if (!isHome()) openHome(); const n = $('#nrName'); if (n) { n.focus(); n.select(); } };
 $('#modeSw').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { view.mode = b.dataset.mode; saveView(); applyMode(); } });
 addEventListener('resize', () => render());
 $('#pngElev').onclick = () => exportPng(elev, `room-${view.wall}-wall.png`);
@@ -1033,8 +1269,8 @@ $('#pngElev').onclick = () => exportPng(elev, `room-${view.wall}-wall.png`);
 { const L = layouts(); let ch = false;
   for (const [n, its] of Object.entries(PRESETS)) if (!L[n]) { L[n] = { room: structuredClone(DEFAULT_ROOM), items: its.map((o, i) => withHZ({ id: i + 1, color: COLORS[o.kind], ...o })) }; ch = true; }
   if (ch) localStorage.setItem(KEY_LAYOUTS, JSON.stringify(L)); }
-syncRoomInputs(); syncLayouts(Object.keys(PRESETS)[0]); renderAll(); applyMode(); applySidebars(); openShared();
-localStorage.setItem(KEY, last);
+bindActive(); syncRoomInputs(); syncLayouts(Object.keys(PRESETS)[0]); applyScope(); applySidebars(); openShared();
+saveHome();
 </script>
 </body>
 </html>

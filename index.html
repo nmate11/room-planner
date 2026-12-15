@@ -10,7 +10,7 @@
   }
   * { box-sizing: border-box; }
   html, body { margin:0; height:100%; font:13px/1.45 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; color:var(--fg); background:var(--bg); -webkit-font-smoothing:antialiased; }
-  #app { display:grid; grid-template-columns: 236px 1fr 280px; height:100vh; }
+  #app { display:grid; grid-template-columns: 236px 1fr 280px; grid-template-rows: minmax(0, 1fr); height:100vh; overflow:hidden; }
   #app.no-left { grid-template-columns: 0 1fr 280px; }
   #app.no-right { grid-template-columns: 236px 1fr 0; }
   #app.no-left.no-right { grid-template-columns: 0 1fr 0; }
@@ -21,7 +21,15 @@
   button.icon.off { color:var(--acc); border-color:var(--acc); background:var(--acc-soft); }
   aside { background:var(--panel); border-right:1px solid var(--b); overflow:auto; padding:18px 16px; }
   aside#right { border-right:0; border-left:1px solid var(--b); }
-  main { display:flex; flex-direction:column; min-width:0; background:var(--canvas); }
+  main { display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; background:var(--canvas); }
+  #planPane, .svgWrap { position:relative; }
+  .svgWrap { flex:1; display:flex; min-height:0; min-width:0; }
+  #plan, #elev { height:100%; }
+  .zoomCtl { position:absolute; right:10px; bottom:10px; display:flex; align-items:center; gap:2px; background:var(--card); border:1px solid var(--b); border-radius:8px; padding:2px; box-shadow:0 1px 3px rgba(43,41,38,.08); z-index:2; }
+  .zoomCtl button { border:0; background:transparent; padding:2px 8px; border-radius:6px; font-size:13px; line-height:1.4; }
+  .zoomCtl button:hover { background:#F5F3EF; }
+  .zoomCtl .zl { min-width:52px; font-size:11px; color:var(--mut); font-variant-numeric:tabular-nums; }
+  #plan.panning, #elev.panning { cursor:grabbing; }
   #toolbar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:10px 14px; background:var(--bg); border-bottom:1px solid var(--b); }
   #panes { flex:1; display:flex; min-height:0; min-width:0; gap:0; padding:12px; }
   #planPane, #elevPane { background:var(--bg); border:1px solid var(--b); border-radius:10px; overflow:hidden; }
@@ -146,13 +154,13 @@
       <button id="importBtn">Import JSON</button>
       <input id="importFile" type="file" accept=".json,application/json" hidden>
       <button id="share" title="Copy a link that opens this layout for anyone">Share link</button>
-      <span class="kbd">Drag to move · R / ⇧R rotate · arrows nudge (⇧ = 10 cm; in Wall view ↑↓ = height) · Del delete · ⌘D duplicate · ⌘Z undo · hold Alt = no snapping<span id="hintWall"> · click a wall in the floor plan to show it in Wall view</span></span>
+      <span class="kbd">Drag to move · R / ⇧R rotate · arrows nudge (⇧ = 10 cm; in Wall view ↑↓ = height) · Del delete · ⌘D duplicate · ⌘Z undo · hold Alt = no snapping · ⌘/Ctrl + scroll or pinch to zoom, scroll or drag empty space to pan, + − 0 keys<span id="hintWall"> · click a wall in the floor plan to show it in Wall view</span></span>
       <span id="acct"></span>
       <button id="tglRight" class="icon" title="Hide inspector"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
     </div>
     <div id="banner"></div>
     <div id="panes">
-      <div id="planPane"><svg id="plan" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif"></svg></div>
+      <div id="planPane"><svg id="plan" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif"></svg><div class="zoomCtl" data-z="plan"><button data-za="out" title="Zoom out (−)">−</button><button data-za="fit" class="zl" title="Fit to window (0)">Fit</button><button data-za="in" title="Zoom in (+)">+</button></div></div>
       <div id="divider" title="Drag to resize"></div>
       <div id="elevPane">
         <div id="elevHead">
@@ -162,7 +170,7 @@
           </select>
           <button id="pngElev">Export wall PNG</button>
         </div>
-        <svg id="elev" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif"></svg>
+        <div class="svgWrap"><svg id="elev" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif"></svg><div class="zoomCtl" data-z="elev"><button data-za="out" title="Zoom out (−)">−</button><button data-za="fit" class="zl" title="Fit to window (0)">Fit</button><button data-za="in" title="Zoom in (+)">+</button></div></div>
         <div id="elevNote" class="note"></div>
       </div>
     </div>
@@ -566,6 +574,35 @@ function roomShellSVG(R, interactive) {
 
 function render() { if (isHome()) return renderHome(); renderRoom(); }
 
+// ---------- zoom & pan (per pane; the fitted view is k = 1) ----------
+const zoom = { plan: { k: 1, dx: 0, dy: 0 }, elev: { k: 1, dx: 0, dy: 0 } };
+function applyVB(el, key, x, y, w, h) {
+  const z = zoom[key], w2 = w / z.k, h2 = h / z.k;
+  el._base = [x, y, w, h];
+  el.setAttribute('viewBox', `${x + (w - w2) / 2 + z.dx} ${y + (h - h2) / 2 + z.dy} ${w2} ${h2}`);
+  const lbl = document.querySelector(`.zoomCtl[data-z="${key}"] .zl`);
+  if (lbl) lbl.textContent = z.k === 1 && !z.dx && !z.dy ? 'Fit' : Math.round(z.k * 100) + '%';
+}
+function zoomAt(key, factor, px, py) {
+  const el = key === 'plan' ? svg : elev, z = zoom[key];
+  if (!el._base) return;
+  const [x, y, w, h] = el._base, cur = el.viewBox.baseVal, k2 = Math.max(0.25, Math.min(10, z.k * factor));
+  if (px == null) { px = cur.x + cur.width / 2; py = cur.y + cur.height / 2; }
+  const f = z.k / k2, nx = px - (px - cur.x) * f, ny = py - (py - cur.y) * f;
+  z.k = k2; z.dx = nx - (x + (w - w / k2) / 2); z.dy = ny - (y + (h - h / k2) / 2);
+  render();
+}
+function resetZoom(key) { for (const k of key ? [key] : ['plan', 'elev']) Object.assign(zoom[k], { k: 1, dx: 0, dy: 0 }); }
+let pan = null;
+function startPan(key, el, e) { pan = { key, el, x: e.clientX, y: e.clientY }; el.setPointerCapture(e.pointerId); el.classList.add('panning'); }
+function movePan(e) {
+  if (!pan) return false;
+  const a = pan.el.getScreenCTM().a || 1, z = zoom[pan.key];
+  z.dx -= (e.clientX - pan.x) / a; z.dy -= (e.clientY - pan.y) / a; pan.x = e.clientX; pan.y = e.clientY;
+  render(); return true;
+}
+function endPan() { if (pan) { pan.el.classList.remove('panning'); pan = null; } }
+
 function homeBounds() {
   const rs = home.rooms;
   return { x0: Math.min(...rs.map(r => r.x)) - T, y0: Math.min(...rs.map(r => r.y)) - T,
@@ -582,7 +619,7 @@ function homeIssues() {
 function renderHome() {
   const b = homeBounds(), P = 60, keep = state;
   const vb = [b.x0 - P, b.y0 - P, b.x1 - b.x0 + 2 * P, b.y1 - b.y0 + 2 * P];
-  svg.setAttribute('viewBox', vb.join(' '));
+  applyVB(svg, 'plan', ...vb);
   let s = `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="none"/></pattern></defs>`;
   s += `<rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}" fill="#FAF9F6" data-bg="1"/>`;
   let labels = '';
@@ -609,7 +646,7 @@ function renderHome() {
 
 function renderRoom() {
   const R = state.room, P = 55, A = analyze();
-  svg.setAttribute('viewBox', `${-P} ${-P} ${R.w + 2 * P} ${R.h + 2 * P}`);
+  applyVB(svg, 'plan', -P, -P, R.w + 2 * P, R.h + 2 * P);
   let s = `<defs>
     <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#F6EBD3" fill-opacity=".5"/><line x1="0" y1="0" x2="0" y2="6" stroke="#C9A55A" stroke-width="1" stroke-opacity=".5"/></pattern>
     <marker id="arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#B7794F"/></marker>
@@ -751,7 +788,7 @@ function elevItemSVG(it, sp, w, op, st) {
 
 function renderElev(A = analyze()) {
   const R = state.room, w = view.wall, L = wallLen(w), C = R.ceiling, P = 34, Y = z => C - z;
-  elev.setAttribute('viewBox', `${-P - 14} ${-P} ${L + 2 * P + 14} ${C + 2 * P}`);
+  applyVB(elev, 'elev', -P - 14, -P, L + 2 * P + 14, C + 2 * P);
   let s = `<defs><marker id="arrE" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#B7794F"/></marker></defs>`;
   s += `<rect x="${-P - 14}" y="${-P}" width="${L + 2 * P + 14}" height="${C + 2 * P}" fill="#FAF9F6"/>`;
   s += `<rect x="0" y="0" width="${L}" height="${C}" fill="#F6F3EE" stroke="#3B3733" stroke-width="1.2"/>`;
@@ -946,7 +983,7 @@ svg.addEventListener('pointerdown', e => {
   activePane = 'plan';
   if (isHome()) {
     const g = e.target.closest('[data-room]');
-    if (!g) { if (homeSel !== null) { homeSel = null; renderAll(); } return; }
+    if (!g) { startPan('plan', svg, e); if (homeSel !== null) { homeSel = null; renderAll(); } return; }
     const r = home.rooms.find(x => x.id === +g.dataset.room), p = svgPt(e), now = performance.now();
     if (lastRoomDown.id === r.id && now - lastRoomDown.t < 400) { lastRoomDown = { id: null, t: 0 }; return openRoom(r.id); }
     lastRoomDown = { id: r.id, t: now };
@@ -958,12 +995,13 @@ svg.addEventListener('pointerdown', e => {
   const wl = e.target.closest('[data-wall]');
   if (wl) { view.wall = wl.dataset.wall; saveView(); return render(); }
   const g = e.target.closest('[data-id]');
-  if (!g) { if (selId !== null) { selId = null; renderAll(); } return; }
+  if (!g) { startPan('plan', svg, e); if (selId !== null) { selId = null; renderAll(); } return; }
   const id = +g.dataset.id, it = state.items.find(i => i.id === id), p = svgPt(e);
   selId = id; drag = { it, dx: it.x - p.x, dy: it.y - p.y, moved: false };
   svg.setPointerCapture(e.pointerId); renderAll();
 });
 svg.addEventListener('pointermove', e => {
+  if (movePan(e)) return;
   if (hdrag) {
     const p = svgPt(e), r = hdrag.r, raw = [p.x + hdrag.dx, p.y + hdrag.dy];
     [r.x, r.y] = e.altKey ? raw : snapRoom(r, raw[0], raw[1]);
@@ -975,8 +1013,21 @@ svg.addEventListener('pointermove', e => {
   [it.x, it.y] = e.altKey ? raw : snapPos(it, raw[0], raw[1]);
   drag.moved = true; render(); syncXY();
 });
-const endDrag = () => { if (drag) { drag = null; commit(); } if (hdrag) { hdrag = null; commit(); renderProps(); } };
+const endDrag = () => { endPan(); if (drag) { drag = null; commit(); } if (hdrag) { hdrag = null; commit(); renderProps(); } };
 svg.addEventListener('pointerup', endDrag); svg.addEventListener('pointercancel', endDrag);
+
+for (const [key, el, pt] of [['plan', svg, e => svgPt(e)], ['elev', elev, e => elevPt(e)]]) {
+  el.addEventListener('wheel', e => {
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey) { const p = pt(e); zoomAt(key, Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0025) * (e.ctrlKey && !e.metaKey && Math.abs(e.deltaY) < 50 ? 4 : 1)), p.x, p.y); }
+    else { const a = el.getScreenCTM().a || 1, z = zoom[key], m = e.deltaMode ? 16 : 1; z.dx += (e.shiftKey ? e.deltaY : e.deltaX) * m / a; z.dy += (e.shiftKey ? 0 : e.deltaY) * m / a; render(); }
+  }, { passive: false });
+}
+document.querySelectorAll('.zoomCtl').forEach(c => c.addEventListener('click', e => {
+  const b = e.target.closest('[data-za]'); if (!b) return;
+  const key = c.dataset.z, a = b.dataset.za;
+  if (a === 'fit') { resetZoom(key); render(); } else zoomAt(key, a === 'in' ? 1.25 : 0.8);
+}));
 
 function snapZ(it, z, free) {
   const R = state.room, max = Math.max(0, R.ceiling - it.h);
@@ -1001,19 +1052,20 @@ let edrag = null;
 elev.addEventListener('pointerdown', e => {
   activePane = 'elev';
   const g = e.target.closest('[data-id]');
-  if (!g) { if (selId !== null) { selId = null; renderAll(); } return; }
+  if (!g) { startPan('elev', elev, e); if (selId !== null) { selId = null; renderAll(); } return; }
   const it = state.items.find(i => i.id === +g.dataset.id), p = elevPt(e);
   selId = it.id; edrag = { it, p0: p, uc: uOf(view.wall, it.x, it.y), z0: it.z };
   elev.setPointerCapture(e.pointerId); renderAll();
 });
 elev.addEventListener('pointermove', e => {
+  if (movePan(e)) return;
   if (!edrag) return;
   const p = elevPt(e), it = edrag.it;
   moveAlongWall(it, edrag.uc + p.x - edrag.p0.x, e.altKey);
   it.z = snapZ(it, edrag.z0 - (p.y - edrag.p0.y), e.altKey);
   render(); syncXY();
 });
-const endEDrag = () => { if (edrag) { edrag = null; commit(); } };
+const endEDrag = () => { endPan(); if (edrag) { edrag = null; commit(); } };
 elev.addEventListener('pointerup', endEDrag); elev.addEventListener('pointercancel', endEDrag);
 $('#wallTabs').addEventListener('click', e => { const b = e.target.closest('[data-wall]'); if (b) { view.wall = b.dataset.wall; saveView(); render(); } });
 $('#depth').addEventListener('change', e => { view.depth = e.target.value; saveView(); render(); });
@@ -1028,6 +1080,12 @@ document.addEventListener('keydown', e => {
   if (e.target.matches('input, select, textarea')) return;
   const mod = e.metaKey || e.ctrlKey;
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); return undo(); }
+  if (!mod && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '_' || e.key === '0')) {
+    const key = activePane === 'elev' && !isHome() ? 'elev' : 'plan';
+    e.preventDefault();
+    if (e.key === '0') { resetZoom(key); return render(); }
+    return zoomAt(key, e.key === '-' || e.key === '_' ? 0.8 : 1.25);
+  }
   if (isHome()) {
     const r = home.rooms.find(x => x.id === homeSel); if (!r) return;
     if (e.key === 'Enter') return openRoom(r.id);
@@ -1515,6 +1573,7 @@ function refreshRoomSel() {
   $('#roomSel').value = isHome() ? 'home' : String(view.room);
 }
 function applyScope() {
+  resetZoom();
   $('#app').classList.toggle('home-mode', isHome());
   refreshRoomSel(); applyMode(); renderProps();
 }

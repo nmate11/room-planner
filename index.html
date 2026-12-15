@@ -87,6 +87,13 @@
   .pal button.on { background:var(--card); border-color:var(--b2); }
   .seg button:disabled { opacity:.35; cursor:not-allowed; }
   #roomSel { font-weight:600; width:auto; max-width:220px; }
+  #acct { display:inline-flex; align-items:center; gap:6px; margin-left:6px; }
+  .pill { font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid var(--b); background:var(--card); color:var(--mut); white-space:nowrap; }
+  .pill.ok { color:var(--ok); } .pill.busy { color:var(--warn); } .pill.bad { color:var(--bad); border-color:#E9C3B9; }
+  #acct .who { font-size:11px; color:var(--mut); max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #homeSel { width:auto; max-width:200px; display:none; }
+  #banner input { width:auto; min-width:220px; }
+  #cPanel .pal button { align-items:center; }
   #banner { display:none; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 14px; background:var(--acc-soft); border-bottom:1px solid var(--b); font-size:12.5px; }
   #banner.show { display:flex; }
   #banner.bad { background:#F6E3DE; color:var(--bad); }
@@ -117,6 +124,7 @@
   <main>
     <div id="toolbar">
       <button id="tglLeft" class="icon" title="Hide library"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg></button>
+      <select id="homeSel" title="Your homes in the cloud"></select>
       <select id="roomSel" title="Switch between rooms or the whole home"></select>
       <button id="addRoomBtn" title="Add a room to this home">+ Room</button>
       <span class="sep"></span>
@@ -139,6 +147,7 @@
       <input id="importFile" type="file" accept=".json,application/json" hidden>
       <button id="share" title="Copy a link that opens this layout for anyone">Share link</button>
       <span class="kbd">Drag to move · R / ⇧R rotate · arrows nudge (⇧ = 10 cm; in Wall view ↑↓ = height) · Del delete · ⌘D duplicate · ⌘Z undo · hold Alt = no snapping<span id="hintWall"> · click a wall in the floor plan to show it in Wall view</span></span>
+      <span id="acct"></span>
       <button id="tglRight" class="icon" title="Hide inspector"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
     </div>
     <div id="banner"></div>
@@ -187,6 +196,7 @@
 </div>
 
 <div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 const KEY = 'room-planner-v2';
 const KEY_LAYOUTS = KEY + '-layouts';
@@ -342,6 +352,7 @@ function commit() {
   if (now === last) return;
   hist.push(last); if (hist.length > 200) hist.shift();
   last = now; saveHome();
+  cloudQueue();
 }
 function undo() {
   if (!hist.length) return;
@@ -350,6 +361,7 @@ function undo() {
   if (!state.items.find(i => i.id === selId)) selId = null;
   if (!home.rooms.find(r => r.id === homeSel)) homeSel = null;
   syncRoomInputs(); refreshRoomSel(); renderAll();
+  cloudQueue();
 }
 function setRoomContent(s) { state.room = s.room; state.items = s.items; normalize(state); resetUid(); }
 function clampOpenings(R) {
@@ -804,6 +816,7 @@ function renderHomeProps() {
       <div class="row"><label>Position X (cm)<input data-rk="x" type="number" value="${f1(r.x)}"></label><label>Position Y (cm)<input data-rk="y" type="number" value="${f1(r.y)}"></label></div>
       <div class="btns"><button data-ra="open">Open room</button><button data-ra="dup">Duplicate</button><button data-ra="del" class="danger">Delete room</button></div>`
       : `<div class="note" style="margin-top:8px">Click a room to select it, double-click to open it. Drag rooms to arrange them; they snap together wall to wall.</div>`}
+    ${cloud.user && cloud.homeId ? `<h2>Cloud</h2><div class="btns"><button id="cHist">Version history</button><button id="cLinks">Live links</button><button id="cDel" class="danger">Delete home</button></div><div id="cPanel"></div>` : ''}
     <h2>Add room</h2>
     <label>Name<input id="nrName" value="Room ${home.rooms.length + 1}"></label>
     <div class="row"><label>Width (cm)<input id="nrW" type="number" value="300"></label><label>Depth (cm)<input id="nrH" type="number" value="300"></label></div>
@@ -843,6 +856,7 @@ function renderHomeProps() {
     home.rooms.push(newRoom(id, $('#nrName').value.trim() || `Room ${id}`, w, h, x, y));
     homeSel = id; commit(); refreshRoomSel(); renderAll();
   };
+  wireCloudProps();
 }
 function renderProps() {
   if (isHome()) return renderHomeProps();
@@ -1102,6 +1116,7 @@ function syncLayouts(sel) {
 $('#lSave').onclick = () => {
   const name = prompt('Layout name:', `Layout ${Object.keys(layouts()).length + 1}`); if (!name) return;
   const L = layouts(); L[name] = { room: state.room, items: state.items }; localStorage.setItem(KEY_LAYOUTS, JSON.stringify(L)); syncLayouts(name);
+  cloudLayoutUpsert(name, L[name]);
 };
 $('#lLoad').onclick = () => {
   const L = layouts(), n = $('#layoutSel').value; if (!L[n]) return;
@@ -1110,6 +1125,7 @@ $('#lLoad').onclick = () => {
 $('#lDel').onclick = () => {
   const L = layouts(), n = $('#layoutSel').value; if (!L[n] || !confirm(`Delete layout "${n}"?`)) return;
   delete L[n]; localStorage.setItem(KEY_LAYOUTS, JSON.stringify(L)); syncLayouts();
+  cloudLayoutDelete(n);
 };
 $('#undo').onclick = undo;
 $('#clear').onclick = () => { if (!confirm('Remove all furniture?')) return; state.items = []; selId = null; commit(); renderAll(); };
@@ -1176,14 +1192,27 @@ function banner(html, buttons = [], bad = false) {
   b.querySelectorAll('[data-bi]').forEach(x => x.onclick = () => buttons[+x.dataset.bi][1]());
 }
 const hideBanner = () => { $('#banner').className = ''; };
-$('#share').onclick = async () => {
+async function snapshotShare() {
   const name = prompt(isHome() ? 'Name for the shared home:' : 'Name for the shared layout:', isHome() ? home.name : (state.name || $('#layoutSel').value || 'My room'));
   if (name === null) return;
   const url = await shareUrl(name.trim() || 'Shared layout');
+  copyLink(url);
+}
+async function copyLink(url) {
   try { await navigator.clipboard.writeText(url); toast('Share link copied to clipboard'); }
   catch { prompt('Copy this link:', url); }
+}
+$('#share').onclick = () => {
+  if (!cloud.user || !cloud.homeId) return snapshotShare();
+  const what = isHome() ? `the whole home “${esc(home.name)}”` : `the room “${esc(state.name)}”`;
+  banner(`Share ${what}:`, [
+    ['Snapshot link', () => { hideBanner(); snapshotShare(); }],
+    ['Live link (always the latest version)', () => { hideBanner(); createLiveLink(); }],
+    ['Cancel', hideBanner],
+  ]);
 };
 async function openShared() {
+  if (location.hash.startsWith('#s=')) return openLiveLink(location.hash.slice(3));
   if (!location.hash.startsWith('#layout=')) return;
   const code = location.hash.slice(8);
   history.replaceState(null, '', location.pathname + location.search);
@@ -1205,6 +1234,7 @@ async function openShared() {
         const L = layouts(); let n = name, i = 2;
         while (L[n]) n = `${name} (${i++})`;
         L[n] = structuredClone({ room: state.room, items: state.items }); localStorage.setItem(KEY_LAYOUTS, JSON.stringify(L)); syncLayouts(n);
+        cloudLayoutUpsert(n, L[n]);
         banner(`Saved as <b>${esc(n)}</b> in your layouts.`, [['Dismiss', hideBanner]]);
       }],
       ['Dismiss', hideBanner],
@@ -1214,6 +1244,246 @@ async function openShared() {
   }
 }
 addEventListener('hashchange', openShared);
+
+// ---------- cloud sync (Supabase) ----------
+const SB_URL = 'https://eebqcfomuyfmjgprghzl.supabase.co';
+const SB_KEY = 'sb_publishable_Jmf3fj_atIo4R647L7m-Ag_EDCgtrXC'; // publishable key: safe in the browser, data is protected by row-level security
+const sb = window.supabase && location.protocol.startsWith('http') ? window.supabase.createClient(SB_URL, SB_KEY) : null;
+const KEY_CLOUD = KEY + '-cloud';
+const cloud = { user: null, homeId: null, version: null, dirty: false, status: 'off', timer: null, saving: false, again: false, homes: [] };
+(() => { try { const c = JSON.parse(localStorage.getItem(KEY_CLOUD)) || {}; Object.assign(cloud, { link: c }); } catch { cloud.link = {}; } })();
+function saveLink() {
+  cloud.link = cloud.user ? { userId: cloud.user.id, homeId: cloud.homeId, version: cloud.version, dirty: cloud.dirty } : cloud.link;
+  localStorage.setItem(KEY_CLOUD, JSON.stringify(cloud.link));
+}
+function setStatus(st) { cloud.status = st; renderAcct(); }
+function renderAcct() {
+  const el = $('#acct');
+  if (!sb) { el.innerHTML = location.protocol.startsWith('http') ? '' : `<a class="pill" href="${SITE}" target="_blank" title="Sign in and cloud sync work on the website">Local only · open website to sync</a>`; return; }
+  if (!cloud.user) { el.innerHTML = `<button id="signIn">Sign in to sync</button>`; $('#signIn').onclick = showSignIn; }
+  else {
+    const P = { saved: ['ok', 'Saved ✓'], saving: ['busy', 'Saving…'], pending: ['busy', 'Unsaved changes'], offline: ['bad', 'Offline · changes kept locally'], conflict: ['bad', 'Conflict'], detached: ['busy', 'Not in your cloud'], loading: ['busy', 'Loading…'], off: ['', ''] }[cloud.status] || ['', ''];
+    el.innerHTML = (P[1] ? `<span class="pill ${P[0]}" id="cloudPill">${P[1]}</span>` : '') +
+      (cloud.status === 'detached' ? `<button id="saveCopy">Save to my homes</button>` : '') +
+      `<span class="who" title="${esc(cloud.user.email)}">${esc(cloud.user.email)}</span><button id="signOut">Sign out</button>`;
+    $('#signOut').onclick = async () => { await flushCloud(); await sb.auth.signOut(); };
+    if ($('#saveCopy')) $('#saveCopy').onclick = () => createCloudHome(home.name, home);
+  }
+  const hs = $('#homeSel');
+  hs.style.display = cloud.user ? '' : 'none';
+  if (cloud.user) {
+    hs.innerHTML = cloud.homes.map(h => `<option value="${h.id}">${esc(h.name)}</option>`).join('') +
+      (cloud.homeId ? '' : `<option value="" selected>${esc(home.name)} (not saved)</option>`) + `<option value="__new">＋ New home…</option>`;
+    if (cloud.homeId) hs.value = cloud.homeId;
+  }
+}
+function showSignIn() {
+  banner(`Sign in or create an account. We'll email you a magic link. <input id="loginEmail" type="email" placeholder="you@example.com" autocomplete="email">`, [
+    ['Send magic link', async () => {
+      const email = $('#loginEmail').value.trim();
+      if (!/^\S+@\S+\.\S+$/.test(email)) return toast('Enter a valid email address');
+      const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+      if (error) return banner(`Couldn't send the link: ${esc(error.message)}`, [['Dismiss', hideBanner]], true);
+      banner(`Check your inbox at <b>${esc(email)}</b> and open the link in this browser.`, [['Dismiss', hideBanner]]);
+    }],
+    ['Cancel', hideBanner],
+  ]);
+  setTimeout(() => $('#loginEmail')?.focus(), 0);
+}
+function cloudQueue() {
+  if (!cloud.user || !cloud.homeId) return;
+  cloud.dirty = true; saveLink(); setStatus('pending');
+  clearTimeout(cloud.timer); cloud.timer = setTimeout(cloudSave, 2000);
+}
+async function cloudSave() {
+  if (!cloud.user || !cloud.homeId || !cloud.dirty) return;
+  if (cloud.saving) { cloud.again = true; return; }
+  cloud.saving = true; setStatus('saving');
+  const sent = last;
+  try {
+    const { data, error } = await sb.from('homes').update({ name: home.name, data: JSON.parse(sent) })
+      .eq('id', cloud.homeId).eq('version', cloud.version).select('version').maybeSingle();
+    if (error) throw error;
+    if (!data) { cloud.saving = false; return onConflict(); }
+    cloud.version = data.version;
+    if (last === sent) cloud.dirty = false;
+    saveLink(); setStatus(cloud.dirty ? 'pending' : 'saved');
+    const h = cloud.homes.find(x => x.id === cloud.homeId); if (h) h.name = home.name;
+    renderAcct();
+  } catch {
+    setStatus('offline'); clearTimeout(cloud.timer); cloud.timer = setTimeout(cloudSave, 10000);
+  }
+  cloud.saving = false;
+  if (cloud.again || cloud.dirty) { cloud.again = false; if (cloud.dirty && cloud.status !== 'offline') { clearTimeout(cloud.timer); cloud.timer = setTimeout(cloudSave, 2000); } }
+}
+async function flushCloud() { if (cloud.dirty && cloud.homeId) { clearTimeout(cloud.timer); await cloudSave(); } }
+async function onConflict() {
+  setStatus('conflict');
+  const { data: row } = await sb.from('homes').select('id,name,data,version,updated_at').eq('id', cloud.homeId).maybeSingle();
+  if (!row) { cloudDetach(); return banner('This home was deleted from your cloud on another device. Your copy is kept here.', [['Save to my homes', () => { hideBanner(); createCloudHome(home.name, home); }], ['Dismiss', hideBanner]], true); }
+  banner(`“${esc(row.name)}” was changed on another device (${new Date(row.updated_at).toLocaleString()}). Which version do you want to keep?`, [
+    ['Keep mine', () => { hideBanner(); cloud.version = row.version; cloud.dirty = true; saveLink(); cloudSave(); }],
+    ['Load cloud version', () => { hideBanner(); applyCloudHome(row); }],
+  ], true);
+}
+function applyCloudHome(row) {
+  home = normalizeHome(structuredClone(row.data)); home.name = row.name;
+  cloud.homeId = row.id; cloud.version = row.version; cloud.dirty = false; saveLink();
+  hist = []; last = JSON.stringify(home); saveHome(); resetUid();
+  if (!home.rooms.find(r => r.id === view.room)) view.room = home.rooms[0].id;
+  bindActive(); selId = null; homeSel = null; syncRoomInputs(); applyScope(); setStatus('saved');
+}
+function cloudDetach() {
+  if (!cloud.user || !cloud.homeId) return;
+  clearTimeout(cloud.timer); cloud.homeId = null; cloud.version = null; cloud.dirty = false; saveLink(); setStatus('detached');
+}
+async function listCloudHomes() {
+  const { data, error } = await sb.from('homes').select('id,name,version,updated_at').order('updated_at', { ascending: false });
+  if (error) throw error;
+  cloud.homes = data; renderAcct(); return data;
+}
+async function createCloudHome(name, h) {
+  const { data, error } = await sb.from('homes').insert({ name, data: h }).select('id,name,data,version,updated_at').single();
+  if (error) { toast('Could not save to the cloud: ' + error.message); return null; }
+  cloud.homes.unshift({ id: data.id, name: data.name, version: data.version, updated_at: data.updated_at });
+  applyCloudHome(data); toast(`“${name}” saved to your cloud`);
+  return data;
+}
+async function openCloudHome(id) {
+  await flushCloud(); setStatus('loading');
+  const { data, error } = await sb.from('homes').select('id,name,data,version,updated_at').eq('id', id).single();
+  if (error) { setStatus('offline'); return toast('Could not load that home'); }
+  applyCloudHome(data);
+}
+$('#homeSel').onchange = async e => {
+  const v = e.target.value;
+  if (v === '__new') {
+    renderAcct();
+    const name = prompt('Name for the new home:', 'New home'); if (!name) return;
+    await flushCloud();
+    const h = { name: name.trim() || 'New home', rooms: [newRoom(1, 'Room 1', 300, 300, 0, 0)] };
+    view.scope = 'home'; saveView();
+    return createCloudHome(h.name, h);
+  }
+  if (v) openCloudHome(v);
+};
+async function onSignedIn(user) {
+  cloud.user = user; setStatus('loading');
+  try {
+    const homes = await listCloudHomes();
+    const link = cloud.link || {};
+    const linked = link.userId === user.id && homes.find(h => h.id === link.homeId);
+    if (linked) {
+      cloud.homeId = linked.id; cloud.version = link.version; cloud.dirty = !!link.dirty;
+      if (cloud.dirty) { saveLink(); await cloudSave(); }
+      else if (linked.version !== link.version) await openCloudHome(linked.id);
+      else setStatus('saved');
+    } else if (!homes.length) {
+      await createCloudHome(home.name, home);
+    } else {
+      localStorage.setItem(KEY + '-local-backup', last);
+      const localName = home.name;
+      await openCloudHome(homes[0].id);
+      banner(`Welcome back! Your cloud home “${esc(homes[0].name)}” is open. The home that was on this device (“${esc(localName)}”) isn't in your account yet.`, [
+        ['Upload it as a new home', () => { hideBanner(); const h = JSON.parse(localStorage.getItem(KEY + '-local-backup')); createCloudHome(h.name || localName, h); }],
+        ['Dismiss', hideBanner],
+      ]);
+    }
+    syncCloudLayouts();
+  } catch (err) {
+    setStatus('offline'); toast('Cloud unavailable, working locally');
+  }
+}
+function onSignedOut() {
+  clearTimeout(cloud.timer);
+  Object.assign(cloud, { user: null, homeId: null, version: null, dirty: false, homes: [] });
+  setStatus('off'); renderProps();
+}
+async function syncCloudLayouts() {
+  const { data, error } = await sb.from('layouts').select('name,data');
+  if (error) return;
+  const L = layouts(), cloudNames = new Set(data.map(x => x.name));
+  for (const x of data) L[x.name] = x.data;
+  localStorage.setItem(KEY_LAYOUTS, JSON.stringify(L)); syncLayouts($('#layoutSel').value);
+  const missing = Object.entries(L).filter(([n]) => !cloudNames.has(n)).map(([name, d]) => ({ name, data: d }));
+  if (missing.length) await sb.from('layouts').upsert(missing, { onConflict: 'owner,name' });
+}
+function cloudLayoutUpsert(name, d) { if (cloud.user) sb.from('layouts').upsert({ name, data: d }, { onConflict: 'owner,name' }).then(({ error }) => error && toast('Layout not saved to cloud')); }
+function cloudLayoutDelete(name) { if (cloud.user) sb.from('layouts').delete().eq('name', name).then(() => {}); }
+async function createLiveLink() {
+  await flushCloud();
+  const { data, error } = await sb.from('share_links').insert({ home_id: cloud.homeId, room_id: isHome() ? null : state.id }).select('slug').single();
+  if (error) return toast('Could not create a live link');
+  copyLink(SITE + '#s=' + data.slug);
+}
+async function openLiveLink(slug) {
+  history.replaceState(null, '', location.pathname + location.search);
+  const bad = () => banner('This live link is invalid or was revoked by its owner. Nothing was changed.', [['Dismiss', hideBanner]], true);
+  if (!/^[a-f0-9]{12}$/.test(slug)) return bad();
+  let d;
+  try {
+    if (sb) ({ data: d } = await sb.rpc('get_shared', { p_slug: slug }));
+    else d = await (await fetch(`${SB_URL}/rest/v1/rpc/get_shared`, { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_slug: slug }) })).json();
+  } catch { return banner('Could not reach the cloud to open this link. Try again later.', [['Dismiss', hideBanner]], true); }
+  if (!d || !d.data || !Array.isArray(d.data.rooms)) return bad();
+  if (d.room_id != null) {
+    const r = d.data.rooms.find(x => x.id === d.room_id); if (!r) return bad();
+    if (isHome()) openRoom(view.room);
+    setRoomContent({ room: r.room, items: r.items }); selId = null; commit(); syncRoomInputs(); renderAll();
+    return banner(`Live room loaded: <b>${esc(r.name)}</b> from “${esc(d.name)}” (latest version) · ⌘Z goes back`, [
+      ['Save to my layouts', () => { const L = layouts(); let n = r.name, i = 2; while (L[n]) n = `${r.name} (${i++})`; L[n] = structuredClone({ room: state.room, items: state.items }); localStorage.setItem(KEY_LAYOUTS, JSON.stringify(L)); syncLayouts(n); cloudLayoutUpsert(n, L[n]); banner(`Saved as <b>${esc(n)}</b> in your layouts.`, [['Dismiss', hideBanner]]); }],
+      ['Dismiss', hideBanner],
+    ]);
+  }
+  if (!confirm(`Open the shared home "${d.name}"? ${cloud.user ? 'Your own homes stay safe in your cloud.' : 'It replaces the home on this device (⌘Z undoes it).'}`)) return;
+  loadHome({ ...d.data, name: d.name });
+  banner(`Live home loaded: <b>${esc(d.name)}</b> (latest version, your own copy)`, cloud.user ? [['Save to my homes', () => { hideBanner(); createCloudHome(home.name, home); }], ['Dismiss', hideBanner]] : [['Dismiss', hideBanner]]);
+}
+function wireCloudProps() {
+  if (!$('#cHist')) return;
+  const panel = $('#cPanel');
+  $('#cHist').onclick = async () => {
+    panel.innerHTML = '<div class="note">Loading…</div>';
+    const { data, error } = await sb.from('home_versions').select('id,version,name,created_at').eq('home_id', cloud.homeId).order('created_at', { ascending: false });
+    if (error) return panel.innerHTML = '<div class="note">Could not load the history.</div>';
+    panel.innerHTML = data.length ? `<div class="note" style="margin:8px 0 4px">Snapshots are taken at most every 10 minutes; the latest 20 are kept.</div><div class="pal">${data.map(v => `<button data-vid="${v.id}" title="Restore this version"><span class="nm">${new Date(v.created_at).toLocaleString()}<span class="dim">version ${v.version} · ${esc(v.name)}</span></span><span class="dim">Restore</span></button>`).join('')}</div>`
+      : '<div class="note" style="margin-top:8px">No earlier versions yet. Snapshots are taken at most every 10 minutes while you edit.</div>';
+    panel.querySelectorAll('[data-vid]').forEach(b => b.onclick = async () => {
+      if (!confirm('Restore this version? Your current version stays in the history and ⌘Z undoes the restore.')) return;
+      const { data: v } = await sb.from('home_versions').select('name,data').eq('id', +b.dataset.vid).single();
+      if (!v) return toast('Could not load that version');
+      home = normalizeHome(structuredClone(v.data)); home.name = v.name; resetUid();
+      if (!home.rooms.find(r => r.id === view.room)) view.room = home.rooms[0].id;
+      bindActive(); selId = null; homeSel = null; commit(); syncRoomInputs(); applyScope(); toast('Version restored');
+    });
+  };
+  $('#cLinks').onclick = async () => {
+    const { data, error } = await sb.from('share_links').select('slug,room_id,created_at,revoked').eq('home_id', cloud.homeId).eq('revoked', false).order('created_at', { ascending: false });
+    if (error) return;
+    panel.innerHTML = data.length ? `<div class="pal" style="margin-top:8px">${data.map(l => `<button data-slug="${l.slug}" title="Revoke this link"><span class="nm">${l.room_id == null ? 'Whole home' : esc(home.rooms.find(r => r.id === l.room_id)?.name || 'Room')}<span class="dim">${new Date(l.created_at).toLocaleDateString()} · …#s=${l.slug}</span></span><span class="dim">Revoke</span></button>`).join('')}</div>`
+      : '<div class="note" style="margin-top:8px">No live links. Create one with Share link → Live link.</div>';
+    panel.querySelectorAll('[data-slug]').forEach(b => b.onclick = async () => {
+      if (!confirm('Revoke this link? People who open it will see an error.')) return;
+      await sb.from('share_links').update({ revoked: true }).eq('slug', b.dataset.slug);
+      toast('Link revoked'); $('#cLinks').click();
+    });
+  };
+  $('#cDel').onclick = async () => {
+    if (!confirm(`Delete “${home.name}” from your cloud, including its history and live links? This can't be undone.`)) return;
+    const id = cloud.homeId;
+    const { error } = await sb.from('homes').delete().eq('id', id);
+    if (error) return toast('Could not delete: ' + error.message);
+    cloud.homes = cloud.homes.filter(h => h.id !== id);
+    if (cloud.homes.length) openCloudHome(cloud.homes[0].id);
+    else createCloudHome('My home', { name: 'My home', rooms: [newRoom(1, 'Room 1', 300, 300, 0, 0)] });
+  };
+}
+if (sb) sb.auth.onAuthStateChange((ev, session) => {
+  const u = session?.user || null;
+  if (u && (!cloud.user || cloud.user.id !== u.id)) setTimeout(() => onSignedIn(u), 0);
+  else if (!u && cloud.user) setTimeout(onSignedOut, 0);
+});
+addEventListener('beforeunload', e => { if (cloud.dirty && cloud.homeId) { cloudSave(); } });
 
 function applySidebars() {
   const app = $('#app');
@@ -1256,6 +1526,7 @@ function openHome() {
   view.scope = 'home'; saveView(); homeSel = view.room; selId = null; applyScope();
 }
 function loadHome(h) {
+  cloudDetach();
   home = normalizeHome(structuredClone(h)); resetUid();
   view.scope = 'home'; view.room = home.rooms[0].id; homeSel = null; selId = null; saveView(); bindActive();
   commit(); syncRoomInputs(); applyScope();
@@ -1269,7 +1540,7 @@ $('#pngElev').onclick = () => exportPng(elev, `room-${view.wall}-wall.png`);
 { const L = layouts(); let ch = false;
   for (const [n, its] of Object.entries(PRESETS)) if (!L[n]) { L[n] = { room: structuredClone(DEFAULT_ROOM), items: its.map((o, i) => withHZ({ id: i + 1, color: COLORS[o.kind], ...o })) }; ch = true; }
   if (ch) localStorage.setItem(KEY_LAYOUTS, JSON.stringify(L)); }
-bindActive(); syncRoomInputs(); syncLayouts(Object.keys(PRESETS)[0]); applyScope(); applySidebars(); openShared();
+bindActive(); syncRoomInputs(); syncLayouts(Object.keys(PRESETS)[0]); applyScope(); applySidebars(); renderAcct(); openShared();
 saveHome();
 </script>
 </body>

@@ -10,9 +10,9 @@
   }
   * { box-sizing: border-box; }
   html, body { margin:0; height:100%; font:14px/1.45 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; color:var(--fg); background:var(--bg); -webkit-font-smoothing:antialiased; }
-  #app { display:grid; grid-template-columns: 236px 1fr 280px; grid-template-rows: minmax(0, 1fr); height:100vh; overflow:hidden; }
-  #app.no-left { grid-template-columns: 0 1fr 280px; }
-  #app.no-right { grid-template-columns: 236px 1fr 0; }
+  #app { display:grid; grid-template-columns: 280px 1fr 340px; grid-template-rows: minmax(0, 1fr); height:100vh; overflow:hidden; }
+  #app.no-left { grid-template-columns: 0 1fr 340px; }
+  #app.no-right { grid-template-columns: 280px 1fr 0; }
   #app.no-left.no-right { grid-template-columns: 0 1fr 0; }
   #app.no-left aside#left, #app.no-right aside#right { display:none; }
   aside#left { grid-column:1; } main { grid-column:2; } aside#right { grid-column:3; }
@@ -73,7 +73,8 @@
   .pal .dim { display:block; color:var(--mut); font-size:14px; font-variant-numeric:tabular-nums; }
   .pal button { align-items:flex-start; }
   .pal .sw { margin-top:2px; }
-  .row { display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin:6px 0; }
+  .row { display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin:6px 0; align-items:stretch; }
+  .row > label { justify-content:flex-end; }
   .row3 { display:grid; grid-template-columns: 1fr 1fr 1fr; gap:8px; margin:6px 0; }
   label { display:flex; flex-direction:column; font-size:14px; color:var(--mut); gap:3px; }
   label.chk { flex-direction:row; align-items:center; gap:8px; color:var(--fg); font-size:14px; margin:6px 0; }
@@ -112,16 +113,16 @@
   .pill.ok { color:var(--ok); } .pill.busy { color:var(--warn); } .pill.bad { color:var(--bad); border-color:#E9C3B9; }
   #acct .who { flex:1; min-width:0; font-size:14px; color:var(--fg); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #toolbar .grow { flex:1 1 0; min-width:0; }
-  #toolbar #roomSel { flex:0 1 210px; min-width:110px; max-width:none; }
+  #toolbar .dd[data-for=roomSel] { flex:0 1 230px; min-width:120px; width:auto; }
   #toolbar .seg button { padding:3px 9px; }
   main { container-type:inline-size; }
   #toolbar { flex-wrap:nowrap; }
-  #toolbar > *:not(#roomSel):not(.grow) { flex-shrink:0; }
+  #toolbar > *:not(.dd):not(.grow) { flex-shrink:0; }
   #toolbar button { white-space:nowrap; }
   @container (max-width: 720px) {
     #toolbar { gap:4px; padding:10px; }
     #toolbar .seg button { padding:3px 6px; font-size:14px; }
-    #toolbar #roomSel { min-width:90px; }
+    #toolbar .dd[data-for=roomSel] { min-width:100px; }
     #toolbar .mbtn, #toolbar #share { padding:4px 8px; }
   }
   @container (max-width: 660px) { #toolbar { flex-wrap:wrap !important; } }
@@ -143,6 +144,29 @@
   button.primary:hover { background:#45413C; border-color:#45413C; }
   #banner input { width:auto; min-width:220px; }
   #cPanel .pal button { align-items:center; }
+  .dd { position:relative; display:block; width:100%; min-width:0; }
+  .dd-native { position:absolute !important; opacity:0; pointer-events:none; width:1px !important; height:1px; inset:auto; overflow:hidden; }
+  .dd-btn { width:100%; display:flex; align-items:center; gap:8px; text-align:left; padding:5px 10px; border:1px solid var(--b); border-radius:8px; background:var(--card); color:var(--fg); min-height:32px; }
+  .dd-btn span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dd-btn::after { content:""; flex:0 0 auto; width:7px; height:7px; border-right:1.6px solid var(--mut); border-bottom:1.6px solid var(--mut); transform:translateY(-2px) rotate(45deg); transition:transform .15s; }
+  .dd.open .dd-btn::after { transform:translateY(2px) rotate(225deg); }
+  .dd-btn:hover { border-color:var(--b2); background:var(--card); }
+  .dd.open .dd-btn, .dd-btn:focus-visible { outline:none; border-color:var(--acc); box-shadow:0 0 0 3px var(--acc-soft); }
+  .dd[data-for=roomSel] .dd-btn { font-weight:600; }
+  .dd[data-for=depth] { width:auto; min-width:200px; }
+  .dd-list { position:fixed; display:none; background:var(--card); border:1px solid var(--b); border-radius:12px; box-shadow:0 12px 32px rgba(43,41,38,.16); padding:5px; z-index:60; max-height:340px; overflow:auto; }
+  .dd-list.show { display:block; }
+  .dd-opt { display:flex; align-items:center; gap:10px; width:100%; border:0; background:transparent; padding:7px 10px; border-radius:7px; text-align:left; white-space:nowrap; color:var(--fg); }
+  .dd-opt:hover, .dd-opt:focus { background:#F5F3EF; outline:none; }
+  .dd-opt.sel { font-weight:600; }
+  .dd-opt.sel::after { content:"✓"; margin-left:auto; padding-left:12px; color:var(--acc); }
+  .dd-opt.act { color:var(--acc); }
+  .dd-sep { border-top:1px solid var(--b); margin:5px 4px; }
+  .card { border:1px solid var(--b); border-radius:12px; padding:12px; margin-top:16px; }
+  .card > h2:first-child { margin-top:0; }
+  .selCard { background:var(--acc-soft); border-color:#E7CFBD; }
+  .selCard .ttl2 { font-weight:600; margin:-2px 0 8px; }
+  .addCard { border-style:dashed; border-color:var(--b2); background:var(--bg); }
   #banner { display:none; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 14px; background:var(--acc-soft); border-bottom:1px solid var(--b); font-size:14px; }
   #banner.show { display:flex; }
   #banner.bad { background:#F6E3DE; color:var(--bad); }
@@ -885,17 +909,17 @@ function renderHomeProps() {
     <div class="note" style="margin-top:6px">${home.rooms.length} room${home.rooms.length > 1 ? 's' : ''} · ${(total / 1e4).toFixed(1)} m² total</div>
     <h2>Rooms</h2>
     <div class="pal">${home.rooms.map(x => `<button data-r="${x.id}" class="${x.id === homeSel ? 'on' : ''}" title="Click to select, double-click to open"><i class="sw" style="background:#F1ECE3"></i><span class="nm">${esc(x.name)}<span class="dim">${f1(x.room.w)} × ${f1(x.room.h)} cm · ${(x.room.w * x.room.h / 1e4).toFixed(1)} m² · ${x.items.length} items</span></span></button>`).join('')}</div>
-    ${r ? `<h2>Selected room</h2>
+    ${r ? `<div class="card selCard"><h2>Selected room</h2>
       <label>Name<input data-rk="name" value="${esc(r.name)}"></label>
       <div class="row"><label>Width (cm)<input data-rk="w" type="number" value="${r.room.w}"></label><label>Depth (cm)<input data-rk="h" type="number" value="${r.room.h}"></label></div>
       <div class="row"><label>Position X (cm)<input data-rk="x" type="number" value="${f1(r.x)}"></label><label>Position Y (cm)<input data-rk="y" type="number" value="${f1(r.y)}"></label></div>
-      <div class="btns"><button data-ra="open">Open room</button><button data-ra="dup">Duplicate</button><button data-ra="del" class="danger">Delete room</button></div>`
+      <div class="btns"><button data-ra="open">Open room</button><button data-ra="dup">Duplicate</button><button data-ra="del" class="danger">Delete room</button></div></div>`
       : `<div class="note" style="margin-top:8px">Click a room to select it, double-click to open it. Drag rooms to arrange them; they snap together wall to wall.</div>`}
     ${cloud.user && cloud.homeId ? `<h2>Cloud</h2><div class="btns"><button id="cHist">Version history</button><button id="cLinks">Live links</button><button id="cDel" class="danger">Delete home</button></div><div id="cPanel"></div>` : ''}
-    <h2>Add room</h2>
+    <div class="card addCard"><h2>＋ Add a new room</h2>
     <label>Name<input id="nrName" value="Room ${home.rooms.length + 1}"></label>
     <div class="row"><label>Width (cm)<input id="nrW" type="number" value="300"></label><label>Depth (cm)<input id="nrH" type="number" value="300"></label></div>
-    <div class="btns"><button id="nrAdd">Add room</button></div>`;
+    <div class="btns"><button id="nrAdd" class="primary">Add room</button></div></div>`;
   $('#hName').onchange = e => { home.name = e.target.value.trim() || 'My home'; commit(); refreshRoomSel(); renderAll(); };
   el.querySelectorAll('[data-r]').forEach(b => {
     b.onclick = () => { homeSel = +b.dataset.r; renderAll(); };
@@ -1631,6 +1655,77 @@ function initCollapsibles() {
   });
 }
 
+// ---------- custom dropdowns (native <select> kept underneath for behaviour) ----------
+const SEL_VALUE = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+const SEL_INDEX = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'selectedIndex');
+let ddOpen = null;
+const ddAll = new Set();
+function ddClose() { if (!ddOpen) return; ddOpen.wrap.classList.remove('open'); ddOpen.list.classList.remove('show'); ddOpen = null; }
+function enhanceSelect(sel) {
+  if (sel._dd) return sel._dd.sync();
+  if (sel.closest('[hidden]')) return;
+  const wrap = document.createElement('div'); wrap.className = 'dd'; if (sel.id) wrap.dataset.for = sel.id;
+  sel.parentNode.insertBefore(wrap, sel); wrap.appendChild(sel); sel.classList.add('dd-native'); sel.tabIndex = -1;
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'dd-btn';
+  const list = document.createElement('div'); list.className = 'dd-list'; list.setAttribute('role', 'listbox');
+  wrap.append(btn); document.body.append(list);
+  const sync = () => {
+    const o = sel.options[sel.selectedIndex];
+    btn.innerHTML = `<span>${esc(o ? o.text : '')}</span>`; btn.title = sel.title || '';
+    btn.setAttribute('aria-label', sel.title || (sel.closest('label')?.firstChild?.textContent || '').trim());
+  };
+  const build = () => {
+    let html = '', prevAct = false;
+    [...sel.options].forEach((o, i) => {
+      const act = String(o.value).startsWith('__');
+      if (act && !prevAct && i > 0) html += '<div class="dd-sep"></div>';
+      prevAct = act;
+      html += `<button type="button" role="option" class="dd-opt${i === sel.selectedIndex ? ' sel' : ''}${act ? ' act' : ''}" data-i="${i}"${o.disabled ? ' disabled' : ''}>${esc(o.text)}</button>`;
+    });
+    list.innerHTML = html;
+  };
+  const place = () => {
+    const r = btn.getBoundingClientRect();
+    list.style.minWidth = r.width + 'px';
+    const h = Math.min(list.scrollHeight, 340), w = list.offsetWidth;
+    list.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+    list.style.top = (r.bottom + 4 + h > innerHeight - 8 && r.top - 4 - h > 8 ? r.top - 4 - h : r.bottom + 4) + 'px';
+  };
+  const open = () => {
+    closeMenus?.(); ddClose(); build(); wrap.classList.add('open'); list.classList.add('show'); place(); ddOpen = { wrap, list };
+    (list.querySelector('.dd-opt.sel') || list.querySelector('.dd-opt'))?.focus();
+  };
+  const pick = i => {
+    ddClose(); btn.focus();
+    if (i === sel.selectedIndex) return;
+    SEL_INDEX.set.call(sel, i); sync();
+    sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  btn.addEventListener('click', e => { e.stopPropagation(); wrap.classList.contains('open') ? ddClose() : open(); });
+  btn.addEventListener('keydown', e => { if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) { e.preventDefault(); open(); } });
+  list.addEventListener('click', e => { const o = e.target.closest('.dd-opt'); if (o && !o.disabled) { e.stopPropagation(); pick(+o.dataset.i); } });
+  list.addEventListener('keydown', e => {
+    const opts = [...list.querySelectorAll('.dd-opt:not([disabled])')], i = opts.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); opts[Math.max(0, Math.min(opts.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]?.focus(); }
+    else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); ddClose(); btn.focus(); }
+    e.stopPropagation();
+  });
+  Object.defineProperty(sel, 'value', { configurable: true, get() { return SEL_VALUE.get.call(this); }, set(v) { SEL_VALUE.set.call(this, v); sync(); } });
+  Object.defineProperty(sel, 'selectedIndex', { configurable: true, get() { return SEL_INDEX.get.call(this); }, set(v) { SEL_INDEX.set.call(this, v); sync(); } });
+  sel.addEventListener('change', sync);
+  new MutationObserver(sync).observe(sel, { childList: true, subtree: true, attributes: true, characterData: true });
+  sel._dd = { sync, list, wrap }; ddAll.add(sel);
+  sync();
+}
+function enhanceAllSelects(root = document) { root.querySelectorAll('select').forEach(enhanceSelect); }
+document.addEventListener('click', e => { if (ddOpen && !e.target.closest('.dd') && !e.target.closest('.dd-list')) ddClose(); });
+addEventListener('resize', ddClose);
+document.addEventListener('scroll', e => { if (ddOpen && !ddOpen.list.contains(e.target)) ddClose(); }, true);
+new MutationObserver(muts => {
+  for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) (n.tagName === 'SELECT' ? [n] : n.querySelectorAll?.('select') || []).forEach(enhanceSelect);
+  for (const sel of ddAll) if (!sel.isConnected) { if (ddOpen?.list === sel._dd.list) ddClose(); sel._dd.list.remove(); ddAll.delete(sel); }
+}).observe(document.body, { childList: true, subtree: true });
+
 function applySidebars() {
   const app = $('#app');
   app.classList.toggle('no-left', view.hideLeft === true);
@@ -1691,7 +1786,7 @@ $('#pngElev').onclick = () => exportPng(elev, `room-${view.wall}-wall.png`);
 { const L = layouts(); let ch = false;
   for (const [n, its] of Object.entries(PRESETS)) if (!L[n]) { L[n] = { room: structuredClone(DEFAULT_ROOM), items: its.map((o, i) => withHZ({ id: i + 1, color: COLORS[o.kind], ...o })) }; ch = true; }
   if (ch) localStorage.setItem(KEY_LAYOUTS, JSON.stringify(L)); }
-bindActive(); syncRoomInputs(); syncLayouts(Object.keys(PRESETS)[0]); applyScope(); applySidebars(); renderAcct(); initCollapsibles(); openShared();
+bindActive(); syncRoomInputs(); syncLayouts(Object.keys(PRESETS)[0]); applyScope(); applySidebars(); renderAcct(); initCollapsibles(); enhanceAllSelects(); openShared();
 saveHome();
 </script>
 </body>

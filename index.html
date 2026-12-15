@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Room planner</title>
+<style>
+  :root { --b:#d0d7de; --fg:#1f2328; --mut:#656d76; --acc:#0969da; --bad:#cf222e; --warn:#bf8700; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; font:13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; color:var(--fg); background:#f6f8fa; }
+  #app { display:grid; grid-template-columns: 220px 1fr 270px; height:100vh; }
+  aside { background:#fff; border-right:1px solid var(--b); overflow:auto; padding:10px 12px; }
+  aside#right { border-right:0; border-left:1px solid var(--b); }
+  main { display:flex; flex-direction:column; min-width:0; }
+  #toolbar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px 10px; background:#fff; border-bottom:1px solid var(--b); }
+  #panes { flex:1; display:flex; min-height:0; min-width:0; }
+  #planPane { flex:0 0 46%; display:flex; min-width:0; min-height:0; }
+  #plan { flex:1; width:100%; min-height:0; touch-action:none; user-select:none; }
+  #divider { flex:0 0 6px; cursor:col-resize; background:var(--b); }
+  #divider:hover { background:#54aeff; }
+  #elevPane { flex:1; display:flex; flex-direction:column; min-width:0; min-height:0; background:#fff; }
+  #elevHead { display:flex; gap:4px; align-items:center; padding:6px 8px; border-bottom:1px solid var(--b); flex-wrap:wrap; }
+  #elevHead button.on { background:#ddf4ff; border-color:#54aeff; color:#0969da; font-weight:600; }
+  #elev { flex:1; width:100%; min-height:0; touch-action:none; user-select:none; }
+  #elevNote { padding:3px 8px 5px; }
+  @media (max-width: 1250px) { #panes { flex-direction:column; } #planPane { flex-basis:50%; } #divider { cursor:row-resize; } }
+  #status { padding:6px 10px; background:#fff; border-top:1px solid var(--b); font-size:12px; max-height:120px; overflow:auto; }
+  h1 { font-size:14px; margin:0 0 2px; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--mut); margin:14px 0 6px; }
+  .note { color:var(--mut); font-size:11.5px; }
+  button { font:inherit; border:1px solid var(--b); background:#f6f8fa; border-radius:6px; padding:4px 8px; cursor:pointer; }
+  button:hover { background:#eaeef2; }
+  button.danger { color:var(--bad); }
+  .pal button { display:flex; width:100%; justify-content:space-between; margin:3px 0; text-align:left; }
+  .pal button span { color:var(--mut); }
+  .row { display:grid; grid-template-columns: 1fr 1fr; gap:6px; margin:4px 0; }
+  .row3 { display:grid; grid-template-columns: 1fr 1fr 1fr; gap:6px; margin:4px 0; }
+  label { display:flex; flex-direction:column; font-size:11px; color:var(--mut); gap:2px; }
+  label.chk { flex-direction:row; align-items:center; gap:6px; color:var(--fg); font-size:12px; }
+  input, select { font:inherit; padding:3px 5px; border:1px solid var(--b); border-radius:5px; width:100%; color:var(--fg); }
+  input[type=color] { padding:0; height:26px; }
+  input[type=checkbox] { width:auto; }
+  .btns { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+  .msg-bad { color:var(--bad); } .msg-warn { color:var(--warn); } .msg-ok { color:#1a7f37; }
+  .kbd { font-size:11px; color:var(--mut); margin-left:auto; }
+  .sep { width:1px; height:20px; background:var(--b); }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="left">
+    <h1>Room planner</h1>
+    <div class="note">Plan a room to scale. Set your room size, door and window on the right, click an item to add it, then drag it into place.</div>
+    <div id="palette" class="pal"></div>
+    <h2>Custom item</h2>
+    <label>Name<input id="cName" value="My item"></label>
+    <div class="row"><label>Width (cm)<input id="cW" type="number" value="100"></label><label>Depth (cm)<input id="cD" type="number" value="50"></label></div>
+    <div class="row"><label>Front clearance<input id="cC" type="number" value="0"></label>
+      <label>Shape<select id="cK"><option value="box">Box</option><option value="round">Round</option><option value="rug">Rug (walk-on)</option><option value="wall">Wall-mounted</option></select></label></div>
+    <div class="row"><label>Height (cm)<input id="cH" type="number" value="80"></label><label>Mounted at (cm)<input id="cZ" type="number" value="0"></label></div>
+    <div class="btns"><button id="cAdd">Add custom item</button></div>
+  </aside>
+
+  <main>
+    <div id="toolbar">
+      <select id="layoutSel" style="width:auto"></select>
+      <button id="lLoad">Load</button>
+      <button id="lSave">Save layout as…</button>
+      <button id="lDel" class="danger">Delete layout</button>
+      <span class="sep"></span>
+      <button id="undo">Undo</button>
+      <button id="clear">Clear room</button>
+      <button id="starter">Starter layout</button>
+      <span class="sep"></span>
+      <button id="png">Export PNG</button>
+      <button id="json">Export JSON</button>
+      <button id="importBtn">Import JSON</button>
+      <input id="importFile" type="file" accept=".json,application/json" hidden>
+      <span class="kbd">Drag to move · R / ⇧R rotate · arrows nudge (⇧ = 10 cm; in wall view ↑↓ = height) · Del delete · ⌘D duplicate · ⌘Z undo · hold Alt = no snapping · click a wall in the plan to face it</span>
+    </div>
+    <div id="panes">
+      <div id="planPane"><svg id="plan" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif"></svg></div>
+      <div id="divider" title="Drag to resize"></div>
+      <div id="elevPane">
+        <div id="elevHead">
+          <span id="wallTabs"></span><span class="sep"></span>
+          <select id="depth" style="width:auto" title="Which items to show in the wall view">
+            <option value="all">Show whole room</option><option value="100">Within 100 cm of wall</option><option value="60">Within 60 cm of wall</option><option value="30">Within 30 cm of wall</option>
+          </select>
+          <button id="pngElev">Export wall PNG</button>
+        </div>
+        <svg id="elev" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif"></svg>
+        <div id="elevNote" class="note"></div>
+      </div>
+    </div>
+    <div id="status"></div>
+  </main>
+
+  <aside id="right">
+    <div id="props"></div>
+    <h2>Room</h2>
+    <div class="note">Inner dimensions of the room. Measure with a tape measure for the best results.</div>
+    <div class="row"><label>Width (cm)<input id="rW" type="number"></label><label>Depth (cm)<input id="rH" type="number"></label></div>
+    <div class="row"><label>Ceiling height (cm)<input id="rC" type="number"></label><label>&nbsp;</label></div>
+    <h2>Door</h2>
+    <div class="row"><label>Wall<select id="dWall"><option>top</option><option>bottom</option><option>left</option><option>right</option></select></label>
+      <label>Hinge<select id="dHinge"><option value="start">left/top side</option><option value="end">right/bottom side</option></select></label></div>
+    <div class="row"><label>Offset from corner (cm)<input id="dPos" type="number"></label><label>Width (cm)<input id="dW" type="number"></label></div>
+    <div class="row"><label>Door height (cm)<input id="dH" type="number"></label><label>&nbsp;</label></div>
+    <h2>Window</h2>
+    <div class="row"><label>Wall<select id="wWall"><option>top</option><option>bottom</option><option>left</option><option>right</option></select></label><label>&nbsp;</label></div>
+    <div class="row"><label>Offset from corner (cm)<input id="wPos" type="number"></label><label>Width (cm)<input id="wW" type="number"></label></div>
+    <div class="row"><label>Sill height (cm)<input id="wS" type="number"></label><label>Top of window (cm)<input id="wT" type="number"></label></div>
+    <h2>View</h2>
+    <div class="row"><label>Snap grid (cm)<input id="grid" type="number" min="0"></label><label>&nbsp;</label></div>
+    <label class="chk"><input id="showGrid" type="checkbox"> Show grid</label>
+    <label class="chk"><input id="showClr" type="checkbox"> Show clearance zones</label>
+    <label class="chk"><input id="showDims" type="checkbox"> Show distances to walls</label>
+  </aside>
+</div>
+
+<script>
+const KEY = 'room-planner-v2';
+const KEY_LAYOUTS = KEY + '-layouts';
+const $ = s => document.querySelector(s);
+const svg = $('#plan');
+const T = 12; // wall thickness drawn (cm)
+
+const COLORS = { bed:'#cdbbe9', wardrobe:'#e8c79b', storage:'#ead7b4', desk:'#b9d8c2', chair:'#9fc5b0', round:'#a6d49a', rug:'#e4b8b8', box:'#c9d3de', tv:'#6e7781', wall:'#b8c4d6' };
+// [name, w, d, kind, frontClearance]
+const CATALOG = [
+  ['Your furniture', [
+    ['MALM bed 160 + 2 boxes', 175, 210, 'bed', 62, 'right', 200], ['MALM bedside table', 40, 50, 'storage', 40],
+    ['PAX wardrobe', 150, 60, 'wardrobe', 60], ['Desk', 120, 80, 'desk', 70],
+  ]],
+  ['TV', [
+    ['Wall-mounted TV 55"', 123, 8, 'tv', 0], ['Wall-mounted TV 50"', 112, 8, 'tv', 0], ['Wall-mounted TV 43"', 97, 8, 'tv', 0],
+    ['TV bench (LACK)', 90, 26, 'storage', 0], ['TV bench (BESTÅ)', 120, 40, 'storage', 40],
+  ]],
+  ['Wall & small storage', [
+    ['HELMER drawer unit', 28, 43, 'storage', 40], ['ALEX drawer unit', 36, 58, 'storage', 50], ['Storage box (SKUBB)', 44, 55, 'box', 0],
+    ['Wall shelf 80', 80, 20, 'wall', 0], ['Wall shelf 120', 120, 25, 'wall', 0], ['SKÅDIS pegboard', 76, 2, 'wall', 0],
+    ['Picture ledge 115', 115, 9, 'wall', 0], ['Wall reading lamp', 20, 20, 'wall', 0], ['Floor lamp', 40, 40, 'round', 0],
+    ['Floating shelf 60', 60, 20, 'wall', 0], ['Floating shelf 90', 90, 23, 'wall', 0],
+    ['Picture frame 50×70', 50, 3, 'wall', 0], ['Picture frame 70×100', 70, 3, 'wall', 0],
+  ]],
+  ['Desk setup', [
+    ['Ultrawide monitor 34"', 81, 25, 'tv', 0],
+  ]],
+  ['Beds', [
+    ['Single bed', 90, 200, 'bed', 0], ['Bed 120', 120, 200, 'bed', 0], ['Double bed 140', 140, 200, 'bed', 0],
+    ['Double bed 160', 160, 200, 'bed', 0], ['King bed 180', 180, 200, 'bed', 0], ['Nightstand', 45, 40, 'storage', 0],
+  ]],
+  ['Storage', [
+    ['Wardrobe 100', 100, 60, 'wardrobe', 60], ['Wardrobe 150', 150, 60, 'wardrobe', 60], ['Wardrobe 200', 200, 60, 'wardrobe', 60],
+    ['Sliding wardrobe 200', 200, 65, 'wardrobe', 10], ['Dresser', 80, 45, 'storage', 50], ['Chest of drawers', 120, 50, 'storage', 50],
+    ['Bookshelf', 80, 30, 'storage', 40], ['Clothes rack', 100, 45, 'storage', 40],
+  ]],
+  ['Work & seating', [
+    ['Desk 100', 100, 50, 'desk', 70], ['Desk 120', 120, 60, 'desk', 70], ['Desk 140', 140, 70, 'desk', 70],
+    ['Desk chair', 55, 55, 'chair', 0], ['Armchair', 80, 80, 'chair', 40], ['Pouf', 45, 45, 'round', 0],
+  ]],
+  ['Other', [
+    ['Rug 120×170', 120, 170, 'rug', 0], ['Rug 160×230', 160, 230, 'rug', 0], ['Round rug Ø150', 150, 150, 'rug', 0],
+    ['Plant', 40, 40, 'round', 0], ['Standing mirror', 50, 10, 'box', 60], ['Radiator', 100, 10, 'box', 0],
+  ]],
+];
+
+const DEFAULT_ROOM = {
+  w: 283, h: 448,
+  ceiling: 263,
+  door: { wall: 'top', pos: 195, w: 80, hinge: 'end', h: 211 },
+  win:  { wall: 'bottom', pos: 50, w: 233, sill: 110, head: 240 },
+  grid: 5, showGrid: true, showClr: true, showDims: true,
+};
+const MINE = {
+  bed:  { name:'MALM bed 160', kind:'bed', w:175, d:210, clr:62, clrSide:'right', clrLen:200 },
+  ns:   { name:'MALM bedside table', kind:'storage', w:40, d:50, clr:40 },
+  pax:  { name:'PAX wardrobe', kind:'wardrobe', w:150, d:60, clr:60 },
+  desk: { name:'Desk', kind:'desk', w:120, d:80, clr:70 },
+  tv:   { name:'TV 55"', kind:'tv', w:123, d:8, clr:0 },
+};
+const PRESETS = {
+  'Option A – bed on right wall, desk at window': [
+    { ...MINE.bed, x:178, y:207.5, rot:90 }, { ...MINE.ns, x:258, y:100, rot:90 },
+    { ...MINE.pax, x:75, y:30, rot:0 }, { ...MINE.desk, x:60, y:408, rot:180 },
+  ],
+  'Option B – bed on left wall, PAX by window': [
+    { ...MINE.bed, x:105, y:137.5, rot:270, clrSide:'left' }, { ...MINE.ns, x:25, y:30, rot:270 },
+    { ...MINE.pax, x:253, y:355, rot:90 }, { ...MINE.desk, x:40, y:380, rot:270 },
+  ],
+  'Option C – bed on left wall, boxes toward door': [
+    { ...MINE.bed, x:105, y:152.5, rot:270, clrSide:'right' }, { ...MINE.ns, x:25, y:260, rot:270 },
+    { ...MINE.pax, x:30, y:355, rot:270 }, { ...MINE.desk, x:220, y:408, rot:180 },
+  ],
+  'Option A + TV – wall-mounted opposite the bed': [
+    { ...MINE.bed, x:178, y:207.5, rot:90 }, { ...MINE.ns, x:258, y:100, rot:90 },
+    { ...MINE.pax, x:75, y:30, rot:0 }, { ...MINE.desk, x:60, y:408, rot:180 },
+    { ...MINE.tv, x:4, y:207.5, rot:270 },
+  ],
+  'Option C + TV – wall-mounted opposite the bed': [
+    { ...MINE.bed, x:105, y:152.5, rot:270, clrSide:'right' }, { ...MINE.ns, x:25, y:260, rot:270 },
+    { ...MINE.pax, x:30, y:355, rot:270 }, { ...MINE.desk, x:220, y:408, rot:180 },
+    { ...MINE.tv, x:279, y:152.5, rot:90 },
+  ],
+  'Option D – TV on a bench in front of the bed': [
+    { ...MINE.bed, x:105, y:297.5, rot:270, clrSide:'left' }, { ...MINE.ns, x:25, y:190, rot:270 },
+    { ...MINE.pax, x:30, y:75, rot:270 }, { ...MINE.desk, x:243, y:150, rot:90 },
+    { name:'TV bench (LACK)', kind:'storage', w:90, d:26, clr:0, x:270, y:297.5, rot:90 },
+    { ...MINE.tv, name:'TV 50" (on bench)', w:112, x:272, y:297.5, rot:90 },
+  ],
+};
+const STARTER_ITEMS = PRESETS['Option A – bed on right wall, desk at window'];
+
+// ---------- heights ----------
+// [name pattern, height, mounted-at]
+const HZ_RULES = [
+  [/bedside|nightstand/, 55], [/malm bed/, 100], [/pax|wardrobe/, 236],
+  [/tv bench \(lack\)/, 45], [/tv bench \(bestå\)/, 38], [/55"/, 71], [/50"/, 65], [/43"/, 56],
+  [/dresser|chest of drawers/, 80], [/bookshelf/, 202], [/clothes rack/, 160],
+  [/desk chair/, 90], [/armchair/, 85], [/pouf/, 40], [/floor lamp/, 160], [/plant/, 120], [/mirror/, 160],
+  [/radiator/, 60, 10], [/helmer/, 69], [/alex/, 70], [/skubb|storage box/, 19],
+  [/wall shelf/, 4, 150], [/floating shelf/, 4, 160], [/monitor/, 50, 75],
+  [/picture frame 50/, 70, 140], [/picture frame 70/, 100, 125], [/skådis|pegboard/, 56, 100], [/picture ledge/, 5, 120], [/wall .*lamp/, 25, 115],
+  [/desk/, 75],
+];
+const KIND_H = { bed:90, wardrobe:200, storage:80, desk:75, chair:85, round:45, rug:1, box:80, tv:65, wall:30 };
+function withHZ(it) {
+  if (it.h == null || it.z == null) {
+    const n = String(it.name).toLowerCase(), r = HZ_RULES.find(([re]) => re.test(n));
+    let h = r ? r[1] : (KIND_H[it.kind] ?? 80), z = r && r[2] != null ? r[2] : 0;
+    if (it.kind === 'tv' && !(r && r[2] != null)) z = /bench/.test(n) ? 45 : 100;
+    else if (it.kind === 'wall' && !(r && r[2] != null)) z = 120;
+    if (it.h == null) it.h = h;
+    if (it.z == null) it.z = z;
+  }
+  return it;
+}
+function normalize(s) {
+  const R = s.room;
+  R.ceiling ??= 263; R.door.h ??= 211; R.win.sill ??= 110; R.win.head ??= 240;
+  s.items.forEach(withHZ);
+  return s;
+}
+
+let uid = 1;
+const mk = o => withHZ({ id: uid++, color: COLORS[o.kind] || COLORS.box, ...o });
+let state = normalize(load() || { room: structuredClone(DEFAULT_ROOM), items: STARTER_ITEMS.map(mk) });
+uid = Math.max(0, ...state.items.map(i => i.id)) + 1;
+let selId = null;
+let hist = [], last = JSON.stringify(state);
+
+function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
+function commit() {
+  const now = JSON.stringify(state);
+  if (now === last) return;
+  hist.push(last); if (hist.length > 200) hist.shift();
+  last = now; localStorage.setItem(KEY, now);
+}
+function undo() {
+  if (!hist.length) return;
+  last = hist.pop(); state = JSON.parse(last); localStorage.setItem(KEY, last);
+  if (!state.items.find(i => i.id === selId)) selId = null;
+  syncRoomInputs(); renderAll();
+}
+
+// ---------- geometry ----------
+const rad = a => a * Math.PI / 180;
+function localToWorld(it, pts) {
+  const c = Math.cos(rad(it.rot)), s = Math.sin(rad(it.rot));
+  return pts.map(([x, y]) => [it.x + x * c - y * s, it.y + x * s + y * c]);
+}
+const rectPts = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+const itemPoly = it => localToWorld(it, rectPts(-it.w / 2, -it.d / 2, it.w / 2, it.d / 2));
+function clrLocal(it) {
+  if (!(it.clr > 0)) return null;
+  const side = it.clrSide || 'front', c = it.clr;
+  const L = Math.min(it.clrLen || 1e9, side === 'left' || side === 'right' ? it.d : it.w);
+  if (side === 'left')  return rectPts(-it.w / 2 - c, -L / 2, -it.w / 2, L / 2);
+  if (side === 'right') return rectPts(it.w / 2, -L / 2, it.w / 2 + c, L / 2);
+  if (side === 'back')  return rectPts(-L / 2, -it.d / 2 - c, L / 2, -it.d / 2);
+  return rectPts(-L / 2, it.d / 2, L / 2, it.d / 2 + c);
+}
+const clrPoly = it => { const p = clrLocal(it); return p ? localToWorld(it, p) : null; };
+function halfExt(it) {
+  const c = Math.abs(Math.cos(rad(it.rot))), s = Math.abs(Math.sin(rad(it.rot)));
+  return { hx: (it.w * c + it.d * s) / 2, hy: (it.w * s + it.d * c) / 2 };
+}
+function aabb(it) { const { hx, hy } = halfExt(it); return { x0: it.x - hx, y0: it.y - hy, x1: it.x + hx, y1: it.y + hy }; }
+function overlap(A, B) { // SAT for convex polygons; touching does not count
+  for (const P of [A, B]) for (let i = 0; i < P.length; i++) {
+    const [x1, y1] = P[i], [x2, y2] = P[(i + 1) % P.length];
+    const nx = y1 - y2, ny = x2 - x1, len = Math.hypot(nx, ny) || 1;
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const [x, y] of A) { const p = (x * nx + y * ny) / len; a0 = Math.min(a0, p); a1 = Math.max(a1, p); }
+    for (const [x, y] of B) { const p = (x * nx + y * ny) / len; b0 = Math.min(b0, p); b1 = Math.max(b1, p); }
+    if (a1 <= b0 + 0.5 || b1 <= a0 + 0.5) return false;
+  }
+  return true;
+}
+const outside = P => { const R = state.room; return P.some(([x, y]) => x < -0.5 || y < -0.5 || x > R.w + 0.5 || y > R.h + 0.5); };
+function wallLen(wall) { return wall === 'top' || wall === 'bottom' ? state.room.w : state.room.h; }
+function wallMap(wall, t, n) {
+  const R = state.room;
+  return wall === 'top' ? [t, n] : wall === 'bottom' ? [t, R.h - n] : wall === 'left' ? [n, t] : [R.w - n, t];
+}
+function doorGeom() {
+  const d = state.room.door, start = d.hinge === 'start';
+  const h = start ? d.pos : d.pos + d.w, sg = start ? 1 : -1;
+  const arc = [];
+  for (let i = 0; i <= 16; i++) { const a = i / 16 * Math.PI / 2; arc.push(wallMap(d.wall, h + sg * d.w * Math.cos(a), d.w * Math.sin(a))); }
+  return { hinge: wallMap(d.wall, h, 0), arc, sector: [wallMap(d.wall, h, 0), ...arc] };
+}
+
+// ---------- walls / elevation geometry ----------
+const VIEWDIR = { top: [0, -1], bottom: [0, 1], right: [1, 0], left: [-1, 0] };
+const FACE_ROOM_ROT = { top: 0, bottom: 180, right: 90, left: 270 };
+// u = horizontal position on the wall as seen from inside the room, facing that wall (0 = your left)
+function uOf(w, x, y) { const R = state.room; return w === 'top' ? x : w === 'bottom' ? R.w - x : w === 'right' ? y : R.h - y; }
+function setU(w, u, o) { const R = state.room; if (w === 'top') o.x = u; else if (w === 'bottom') o.x = R.w - u; else if (w === 'right') o.y = u; else o.y = R.h - u; }
+function wallSpan(it, w) {
+  const b = aabb(it), R = state.room;
+  if (w === 'top') return { u0: b.x0, u1: b.x1, dist: b.y0 };
+  if (w === 'bottom') return { u0: R.w - b.x1, u1: R.w - b.x0, dist: R.h - b.y1 };
+  if (w === 'right') return { u0: b.y0, u1: b.y1, dist: R.w - b.x1 };
+  return { u0: R.h - b.y1, u1: R.h - b.y0, dist: b.x0 };
+}
+function openingU(o) { const L = wallLen(o.wall); return o.wall === 'top' || o.wall === 'right' ? [o.pos, o.pos + o.w] : [L - o.pos - o.w, L - o.pos]; }
+function faceOf(it, w) {
+  const r = rad(it.rot), v = VIEWDIR[w], dot = -Math.sin(r) * v[0] + Math.cos(r) * v[1];
+  return dot < -0.7 ? 'front' : dot > 0.7 ? 'back' : 'side';
+}
+const vOver = (a, b) => a.z < b.z + b.h - 0.5 && b.z < a.z + a.h - 0.5;
+
+// ---------- analysis ----------
+function analyze() {
+  const R = state.room, bad = new Set(), warn = new Set(), msgs = [];
+  const door = doorGeom().sector;
+  const solids = state.items.filter(i => i.kind !== 'rug');
+  const wu = openingU(R.win);
+  for (const it of state.items) {
+    const P = itemPoly(it);
+    if (outside(P)) { bad.add(it.id); msgs.push(['bad', `${it.name} sticks out of the room`]); }
+    if (it.kind !== 'rug' && it.z < R.door.h && overlap(P, door)) { bad.add(it.id); msgs.push(['bad', `${it.name} blocks the door swing`]); }
+    if (it.z + it.h > R.ceiling + 0.5) { bad.add(it.id); msgs.push(['bad', `${it.name} is taller than the ceiling (top at ${f1(it.z + it.h)} cm, ceiling ${R.ceiling} cm)`]); }
+    const ws = wallSpan(it, R.win.wall);
+    if (it.kind !== 'rug' && ws.dist < 40 && ws.u0 < wu[1] - 0.5 && ws.u1 > wu[0] + 0.5 && it.z < R.win.head && it.z + it.h > R.win.sill + 0.5) {
+      warn.add(it.id); msgs.push(['warn', `${it.name} covers part of the window (top at ${f1(it.z + it.h)} cm, sill at ${R.win.sill} cm)`]);
+    }
+  }
+  for (let i = 0; i < solids.length; i++) for (let j = i + 1; j < solids.length; j++) {
+    if (vOver(solids[i], solids[j]) && overlap(itemPoly(solids[i]), itemPoly(solids[j]))) {
+      bad.add(solids[i].id); bad.add(solids[j].id); msgs.push(['bad', `${solids[i].name} overlaps ${solids[j].name}`]);
+    }
+  }
+  for (const a of solids) {
+    const C = clrPoly(a); if (!C) continue;
+    if (outside(C)) { warn.add(a.id); msgs.push(['warn', `${a.name}: its access zone runs into a wall (rotate it or switch side)`]); continue; }
+    for (const b of solids) if (b !== a && b.kind !== 'chair' && b.z < 100 && overlap(C, itemPoly(b))) {
+      warn.add(a.id); msgs.push(['warn', `${a.name}: ${b.name} is in its ${a.clr} cm ${a.kind === 'bed' ? 'storage-box pull-out' : 'access'} zone`]);
+    }
+  }
+  const area = R.w * R.h, used = solids.filter(i => i.z < 1 && i.kind !== 'wall').reduce((s, i) => s + i.w * i.d, 0);
+  return { bad, warn, msgs, area, used };
+}
+
+// ---------- rendering ----------
+const f1 = n => (Math.round(n * 10) / 10).toString();
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c])); }
+function shade(hex, k) {
+  const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const m = v => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k))));
+  return '#' + [m(r), m(g), m(b)].map(v => v.toString(16).padStart(2, '0')).join('');
+}
+
+function itemSVG(it, st) {
+  const { w, d } = it, x0 = -w / 2, y0 = -d / 2;
+  const stroke = st.sel ? '#0969da' : st.bad ? '#cf222e' : st.warn ? '#bf8700' : '#57606a';
+  const sw = st.sel ? 2.2 : st.bad || st.warn ? 1.8 : 0.8;
+  let g = '';
+  const cl = clrLocal(it);
+  if (state.room.showClr && cl)
+    g += `<polygon points="${cl.map(p => p.join(',')).join(' ')}" fill="url(#hatch)" stroke="#bf8700" stroke-width="0.6" stroke-dasharray="3 3"/>`;
+  if (it.kind === 'rug') {
+    const round = it.name.toLowerCase().includes('round');
+    g += round ? `<ellipse rx="${w / 2}" ry="${d / 2}" fill="${it.color}" fill-opacity=".55" stroke="${stroke}" stroke-width="${sw}" stroke-dasharray="5 3"/>`
+               : `<rect x="${x0}" y="${y0}" width="${w}" height="${d}" fill="${it.color}" fill-opacity=".55" stroke="${stroke}" stroke-width="${sw}" stroke-dasharray="5 3"/>`;
+  } else if (it.kind === 'round' || it.kind === 'chair') {
+    if (it.kind === 'chair') {
+      g += `<rect x="${x0}" y="${y0}" width="${w}" height="${d}" rx="${Math.min(w, d) * .3}" fill="${it.color}" stroke="${stroke}" stroke-width="${sw}"/>`;
+      g += `<rect x="${x0 + 4}" y="${y0 + 2}" width="${w - 8}" height="${Math.min(12, d * .25)}" rx="4" fill="${shade(it.color, -.15)}"/>`;
+    } else g += `<ellipse rx="${w / 2}" ry="${d / 2}" fill="${it.color}" stroke="${stroke}" stroke-width="${sw}"/>`;
+  } else {
+    g += `<rect x="${x0}" y="${y0}" width="${w}" height="${d}" rx="2" fill="${it.color}" stroke="${stroke}" stroke-width="${sw}"/>`;
+    if (it.kind === 'bed') {
+      const n = w >= 120 ? 2 : 1, pw = (w - 12 - (n - 1) * 6) / n;
+      for (let i = 0; i < n; i++) g += `<rect x="${x0 + 6 + i * (pw + 6)}" y="${y0 + 6}" width="${pw}" height="${Math.min(22, d * .12)}" rx="5" fill="#fff" stroke="#8c959f" stroke-width=".5"/>`;
+      g += `<rect x="${x0 + 2}" y="${y0 + d * .25}" width="${w - 4}" height="${d * .75 - 2}" rx="3" fill="${shade(it.color, .35)}" stroke="#8c959f" stroke-width=".5"/>`;
+      g += `<line x1="${x0 + 2}" y1="${y0 + d * .4}" x2="${-x0 - 2}" y2="${y0 + d * .4}" stroke="#8c959f" stroke-width=".5"/>`;
+    } else if (it.kind === 'tv') {
+      g += `<rect x="${x0 + 2}" y="${d / 2 - 2}" width="${w - 4}" height="1.5" fill="#24292f"/>`;
+    } else if (it.kind === 'wardrobe' || it.kind === 'storage' || it.kind === 'desk') {
+      g += `<line x1="${x0 + 2}" y1="${d / 2 - 2}" x2="${-x0 - 2}" y2="${d / 2 - 2}" stroke="${shade(it.color, -.4)}" stroke-width="1.6"/>`;
+      if (it.kind === 'wardrobe') {
+        const doors = Math.max(1, Math.round(w / 50));
+        for (let i = 1; i < doors; i++) g += `<line x1="${x0 + i * w / doors}" y1="${y0 + 3}" x2="${x0 + i * w / doors}" y2="${d / 2 - 3}" stroke="${shade(it.color, -.25)}" stroke-width=".6"/>`;
+      }
+    }
+  }
+  if (it.z > 0.5) g += `<rect x="${x0}" y="${y0}" width="${w}" height="${d}" fill="none" stroke="#24292f" stroke-width=".7" stroke-dasharray="3 2"/>`;
+  return `<g data-id="${it.id}" style="cursor:move" transform="translate(${it.x} ${it.y}) rotate(${it.rot})">${g}</g>`;
+}
+
+function labelSVG(it) {
+  const b = aabb(it), bw = b.x1 - b.x0, bh = b.y1 - b.y0;
+  const fs = Math.max(5.5, Math.min(11, Math.min(bw / 6.5, bh / 2.8)));
+  return `<g pointer-events="none" text-anchor="middle" fill="#1f2328">
+    <text x="${it.x}" y="${it.y - fs * .1}" font-size="${fs}" font-weight="600">${esc(it.name)}</text>
+    <text x="${it.x}" y="${it.y + fs * 1.05}" font-size="${fs * .85}" fill="#57606a">${f1(it.w)}×${f1(it.d)}${it.z > 0.5 ? ` · ↑${f1(it.z)}` : ''}</text></g>`;
+}
+
+function dimLine(x1, y1, x2, y2, txt, col = '#0969da', mk = 'arr') {
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, len = txt.length * 5 + 6;
+  return `<g pointer-events="none"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width=".8" marker-start="url(#${mk})" marker-end="url(#${mk})"/>
+    <rect x="${mx - len / 2}" y="${my - 6}" width="${len}" height="12" rx="3" fill="#fff" stroke="${col}" stroke-width=".5"/>
+    <text x="${mx}" y="${my + 3.5}" font-size="9" text-anchor="middle" fill="${col}">${txt}</text></g>`;
+}
+
+function render() {
+  const R = state.room, P = 55, A = analyze();
+  svg.setAttribute('viewBox', `${-P} ${-P} ${R.w + 2 * P} ${R.h + 2 * P}`);
+  let s = `<defs>
+    <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fff8c5" fill-opacity=".5"/><line x1="0" y1="0" x2="0" y2="6" stroke="#d4a72c" stroke-width="1" stroke-opacity=".5"/></pattern>
+    <marker id="arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0969da"/></marker>
+  </defs>`;
+  s += `<rect x="${-P}" y="${-P}" width="${R.w + 2 * P}" height="${R.h + 2 * P}" fill="#fff" data-bg="1"/>`;
+  s += `<rect x="0" y="0" width="${R.w}" height="${R.h}" fill="#f5ecdc" data-bg="1"/>`;
+  if (R.showGrid) {
+    const step = 10;
+    for (let x = step; x < R.w; x += step) s += `<line x1="${x}" y1="0" x2="${x}" y2="${R.h}" stroke="${x % 50 ? '#e7dcc8' : '#d6c6aa'}" stroke-width="${x % 100 ? .4 : .9}" pointer-events="none"/>`;
+    for (let y = step; y < R.h; y += step) s += `<line x1="0" y1="${y}" x2="${R.w}" y2="${y}" stroke="${y % 50 ? '#e7dcc8' : '#d6c6aa'}" stroke-width="${y % 100 ? .4 : .9}" pointer-events="none"/>`;
+  }
+  // walls
+  const WR = { top: [-T, -T, R.w + 2 * T, T], bottom: [-T, R.h, R.w + 2 * T, T], left: [-T, 0, T, R.h], right: [R.w, 0, T, R.h] };
+  for (const [wn, [x, y, w, h]] of Object.entries(WR))
+    s += `<rect data-wall="${wn}" x="${x}" y="${y}" width="${w}" height="${h}" fill="${view.wall === wn ? '#0969da' : '#24292f'}" style="cursor:pointer"><title>Show the ${wn} wall in the wall view</title></rect>`;
+  const opening = (o) => {
+    const L = o.wall === 'top' || o.wall === 'bottom';
+    const [x, y] = o.wall === 'top' ? [o.pos, -T] : o.wall === 'bottom' ? [o.pos, R.h] : o.wall === 'left' ? [-T, o.pos] : [R.w, o.pos];
+    return { x, y, w: L ? o.w : T, h: L ? T : o.w, L };
+  };
+  const wo = opening(R.win);
+  s += `<rect x="${wo.x}" y="${wo.y}" width="${wo.w}" height="${wo.h}" fill="#dff1ff" stroke="#54aeff" stroke-width=".8"/>`;
+  s += wo.L ? `<line x1="${wo.x}" y1="${wo.y + T / 2}" x2="${wo.x + wo.w}" y2="${wo.y + T / 2}" stroke="#54aeff" stroke-width=".8"/>`
+            : `<line x1="${wo.x + T / 2}" y1="${wo.y}" x2="${wo.x + T / 2}" y2="${wo.y + wo.h}" stroke="#54aeff" stroke-width=".8"/>`;
+  const doo = opening(R.door), dg = doorGeom(), leaf = dg.arc[dg.arc.length - 1];
+  s += `<rect x="${doo.x}" y="${doo.y}" width="${doo.w}" height="${doo.h}" fill="#f5ecdc"/>`;
+  s += `<path d="M${dg.sector.map(p => p.join(' ')).join('L')}Z" fill="#0969da" fill-opacity=".06" stroke="none" pointer-events="none"/>`;
+  s += `<polyline points="${dg.arc.map(p => p.join(',')).join(' ')}" fill="none" stroke="#57606a" stroke-width=".7" stroke-dasharray="4 3" pointer-events="none"/>`;
+  s += `<line x1="${dg.hinge[0]}" y1="${dg.hinge[1]}" x2="${leaf[0]}" y2="${leaf[1]}" stroke="#24292f" stroke-width="2.5" pointer-events="none"/>`;
+  // labels outside walls
+  const lblDoor = wallMap(R.door.wall, R.door.pos + R.door.w / 2, -T - 8), lblWin = wallMap(R.win.wall, R.win.pos + R.win.w / 2, -T - 8);
+  s += `<text x="${lblDoor[0]}" y="${lblDoor[1] + 3}" font-size="9" text-anchor="middle" fill="#57606a">door → hall</text>`;
+  s += `<text x="${lblWin[0]}" y="${lblWin[1] + 3}" font-size="9" text-anchor="middle" fill="#0969da">window ${R.win.w} cm</text>`;
+  s += `<text x="${R.w / 2}" y="${-T - 22}" font-size="10" text-anchor="middle" fill="#24292f" font-weight="600">${(R.w / 100).toFixed(2)} m</text>`;
+  s += `<text x="${-T - 22}" y="${R.h / 2}" font-size="10" text-anchor="middle" fill="#24292f" font-weight="600" transform="rotate(-90 ${-T - 22} ${R.h / 2})">${(R.h / 100).toFixed(2)} m</text>`;
+  // scale bar
+  s += `<g pointer-events="none"><rect x="${R.w - 100}" y="${R.h + T + 14}" width="50" height="4" fill="#24292f"/><rect x="${R.w - 50}" y="${R.h + T + 14}" width="50" height="4" fill="#fff" stroke="#24292f" stroke-width=".6"/>
+    <text x="${R.w - 100}" y="${R.h + T + 30}" font-size="8" fill="#57606a">0</text><text x="${R.w - 50}" y="${R.h + T + 30}" font-size="8" text-anchor="middle" fill="#57606a">50</text><text x="${R.w}" y="${R.h + T + 30}" font-size="8" text-anchor="end" fill="#57606a">100 cm</text></g>`;
+  // items: rugs first
+  const ordered = [...state.items].sort((a, b) => (a.kind === 'rug' ? -1e4 : a.z) - (b.kind === 'rug' ? -1e4 : b.z));
+  for (const it of ordered) s += itemSVG(it, { sel: it.id === selId, bad: A.bad.has(it.id), warn: A.warn.has(it.id) });
+  for (const it of ordered) s += labelSVG(it);
+  // selection distances
+  const sel = state.items.find(i => i.id === selId);
+  if (sel && R.showDims) {
+    const b = aabb(sel), cx = sel.x, cy = sel.y;
+    if (b.x0 > 1) s += dimLine(0, cy, b.x0, cy, f1(b.x0));
+    if (R.w - b.x1 > 1) s += dimLine(b.x1, cy, R.w, cy, f1(R.w - b.x1));
+    if (b.y0 > 1) s += dimLine(cx, 0, cx, b.y0, f1(b.y0));
+    if (R.h - b.y1 > 1) s += dimLine(cx, b.y1, cx, R.h, f1(R.h - b.y1));
+  }
+  svg.innerHTML = s;
+  // status
+  const pct = Math.round((1 - A.used / A.area) * 100);
+  const uniq = [...new Map(A.msgs.map(m => [m[1], m])).values()];
+  $('#status').innerHTML = `<b>${f1(R.w)} × ${f1(R.h)} cm</b> · floor ${(A.area / 1e4).toFixed(2)} m² · furniture ${(A.used / 1e4).toFixed(2)} m² · <b>${pct}% floor free</b> (rugs not counted) · ${state.items.length} items<br>` +
+    (uniq.length ? uniq.map(([k, m]) => `<span class="msg-${k}">${k === 'bad' ? '⛔' : '⚠️'} ${esc(m)}</span>`).join('<br>') : `<span class="msg-ok">✓ No collisions, door swing is clear, all fronts accessible</span>`);
+  renderElev(A);
+}
+
+// ---------- wall view (elevation) ----------
+const elev = $('#elev');
+let view = (() => { try { return JSON.parse(localStorage.getItem(KEY + '-view')) || {}; } catch { return {}; } })();
+view = { wall: 'left', depth: 'all', ...view };
+const saveView = () => localStorage.setItem(KEY + '-view', JSON.stringify(view));
+const WALL_NAME = { top: 'Top wall', right: 'Right wall', bottom: 'Bottom wall', left: 'Left wall' };
+function wallLabel(w) {
+  const R = state.room, extra = [R.door.wall === w && 'door', R.win.wall === w && 'window'].filter(Boolean);
+  return WALL_NAME[w] + (extra.length ? ` (${extra.join(' + ')})` : '');
+}
+
+function elevItemSVG(it, sp, w, op, st) {
+  const C = state.room.ceiling, Y = z => C - z, u0 = sp.u0, u1 = sp.u1, W = u1 - u0, z0 = it.z, z1 = it.z + it.h;
+  const stroke = st.sel ? '#0969da' : st.bad ? '#cf222e' : st.warn ? '#bf8700' : '#57606a';
+  const sw = st.sel ? 1.6 : st.bad || st.warn ? 1.4 : .7, col = it.color, face = faceOf(it, w);
+  const box = (a, b, c, d, fill, extra = '') => b - a > 0 && d - c > 0 ? `<rect x="${a}" y="${Y(d)}" width="${b - a}" height="${d - c}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" ${extra}/>` : '';
+  const ln = (a, za, b, zb, c = shade(col, -.35), wd = .7) => `<line x1="${a}" y1="${Y(za)}" x2="${b}" y2="${Y(zb)}" stroke="${c}" stroke-width="${wd}"/>`;
+  let g = `<rect x="${u0}" y="${Y(z1)}" width="${W}" height="${it.h}" fill="transparent"/>`;
+  if (it.kind === 'bed') {
+    const frame = Math.min(it.h, 35), body = Math.min(it.h, 50), r = rad(it.rot), f = [-Math.sin(r), Math.cos(r)];
+    const headU = uOf(w, it.x - f[0] * it.d / 2, it.y - f[1] * it.d / 2);
+    const head = face === 'side' ? (Math.abs(headU - u0) < Math.abs(headU - u1) ? box(u0, u0 + 6, z0, z1, shade(col, -.1)) : box(u1 - 6, u1, z0, z1, shade(col, -.1))) : box(u0, u1, z0, z1, shade(col, -.1));
+    const bodyS = box(u0, u1, z0, z0 + frame, col) + box(u0 + 1, u1 - 1, z0 + frame, z0 + body, shade(col, .55), 'rx="3"');
+    let drawers = '';
+    if (face === 'side' && it.clrSide && (it.clrSide === 'left' || it.clrSide === 'right')) {
+      const sg = it.clrSide === 'right' ? 1 : -1, v = VIEWDIR[w], dot = sg * (Math.cos(r) * v[0] + Math.sin(r) * v[1]);
+      if (dot < -0.7) { const m = (u0 + u1) / 2, bw = Math.min((it.clrLen || 200) / 2, W / 2 - 4);
+        drawers = box(m - bw - 1, m - 1, z0 + 5, z0 + frame - 3, shade(col, .2)) + box(m + 1, m + bw + 1, z0 + 5, z0 + frame - 3, shade(col, .2)); }
+    }
+    g += face === 'back' ? bodyS + drawers + head : head + bodyS + drawers;
+  } else if (it.kind === 'wardrobe') {
+    g += box(u0, u1, z0, z1, col) + ln(u0, z0 + 8, u1, z0 + 8);
+    if (face === 'front') { const n = Math.max(1, Math.round(W / 50));
+      for (let i = 1; i < n; i++) g += ln(u0 + i * W / n, z0 + 8, u0 + i * W / n, z1);
+      for (let i = 0; i < n; i++) { const hx = u0 + (i + (i % 2 ? .1 : .9)) * W / n; g += ln(hx, z0 + 95, hx, z0 + 115, shade(col, -.5), 1.6); } }
+  } else if (it.kind === 'storage' || it.kind === 'box') {
+    g += box(u0, u1, z0, z1, col, 'rx="1"');
+    if (face === 'front' && it.kind === 'storage') {
+      const n = /bench/i.test(it.name) ? 2 : Math.max(1, Math.min(6, Math.round(it.h / 22)));
+      for (let i = 1; i < n; i++) g += ln(u0 + 2, z0 + i * it.h / n, u1 - 2, z0 + i * it.h / n);
+      if (!/bench/i.test(it.name)) for (let i = 0; i < n; i++) g += `<circle cx="${(u0 + u1) / 2}" cy="${Y(z0 + (i + .5) * it.h / n)}" r="1.4" fill="${shade(col, -.5)}"/>`;
+    }
+  } else if (it.kind === 'desk') {
+    g += box(u0, u1, z1 - 4, z1, shade(col, -.1)) + box(u0 + 1, u0 + 5, z0, z1 - 4, shade(col, -.2)) + box(u1 - 5, u1 - 1, z0, z1 - 4, shade(col, -.2));
+  } else if (/monitor/i.test(it.name)) {
+    const m = (u0 + u1) / 2, scr = Math.min(it.h, 37), neck = Math.min(4, W / 6);
+    if (face === 'side') g += box(m - 1.5, m + 1.5, z1 - scr, z1, '#24292f');
+    else g += box(u0, u1, z1 - scr, z1, '#24292f', 'rx="1.5"') + (face === 'front' ? `<rect x="${u0 + 1.5}" y="${Y(z1 - 1.5)}" width="${Math.max(0, W - 3)}" height="${Math.max(0, scr - 4)}" fill="#3d444d"/>` : '');
+    g += box(m - neck / 2, m + neck / 2, z0 + 1.5, z1 - scr, '#57606a') + box(m - 13, m + 13, z0, z0 + 1.5, '#57606a');
+  } else if (/picture frame/i.test(it.name)) {
+    if (face === 'side') g += box(u0, u1, z0, z1, '#24292f');
+    else g += box(u0, u1, z0, z1, '#2d2a26') + `<rect x="${u0 + 2.5}" y="${Y(z1 - 2.5)}" width="${Math.max(0, W - 5)}" height="${Math.max(0, it.h - 5)}" fill="#fbf8f2"/>` +
+      (face === 'front' ? `<rect x="${u0 + W * .2}" y="${Y(z1 - it.h * .18)}" width="${W * .6}" height="${it.h * .64}" fill="#c9b79c"/><path d="M${u0 + W * .2} ${Y(z0 + it.h * .18)}L${u0 + W * .42} ${Y(z0 + it.h * .48)}L${u0 + W * .56} ${Y(z0 + it.h * .32)}L${u0 + W * .66} ${Y(z0 + it.h * .42)}L${u0 + W * .8} ${Y(z0 + it.h * .18)}Z" fill="#8a9a7b"/>` : '');
+  } else if (it.kind === 'tv') {
+    g += box(u0, u1, z0, z1, '#24292f', 'rx="1.5"');
+    if (face === 'front') g += `<rect x="${u0 + 2}" y="${Y(z1 - 2)}" width="${Math.max(0, W - 4)}" height="${Math.max(0, it.h - 4)}" fill="#3d444d"/>`;
+  } else if (it.kind === 'rug') {
+    g += box(u0, u1, z0, z0 + Math.max(it.h, 1.5), col);
+  } else if (/plant/i.test(it.name)) {
+    const pot = Math.min(35, it.h * .35);
+    g += box(u0 + W * .2, u1 - W * .2, z0, z0 + pot, '#b08968') + `<ellipse cx="${(u0 + u1) / 2}" cy="${Y(z0 + pot + (it.h - pot) / 2)}" rx="${W / 2}" ry="${(it.h - pot) / 2}" fill="${col}" stroke="${stroke}" stroke-width="${sw}"/>`;
+  } else if (/floor lamp/i.test(it.name)) {
+    const m = (u0 + u1) / 2;
+    g += box(m - 12, m + 12, z0, z0 + 2, '#57606a') + ln(m, z0 + 2, m, z1 - 25, '#57606a', 1.5) + `<path d="M${m - 18} ${Y(z1 - 25)}L${m - 10} ${Y(z1)}H${m + 10}L${m + 18} ${Y(z1 - 25)}Z" fill="#fff3c4" stroke="${stroke}" stroke-width="${sw}"/>`;
+  } else if (it.kind === 'chair' || it.kind === 'round') {
+    g += box(u0, u1, z0, z1, col, `rx="${Math.min(W, it.h) * .25}"`);
+  } else {
+    g += box(u0, u1, z0, z1, col, 'rx="1"');
+  }
+  if (st.sel) g += `<rect x="${u0 - 2}" y="${Y(z1) - 2}" width="${W + 4}" height="${it.h + 4}" fill="none" stroke="#0969da" stroke-width="1" stroke-dasharray="4 3"/>`;
+  const fs = Math.max(5.5, Math.min(10, W / 7));
+  if (W > 18) {
+    const ty = it.h < 16 ? Y(z1) - 3 : Y(z0 + it.h / 2) + fs * .35;
+    g += `<text x="${(u0 + u1) / 2}" y="${ty}" font-size="${fs}" text-anchor="middle" font-weight="600" fill="${it.kind === 'tv' && it.h >= 16 ? '#fff' : '#1f2328'}" pointer-events="none" paint-order="stroke" stroke="${it.kind === 'tv' && it.h >= 16 ? 'none' : '#ffffffaa'}" stroke-width="2">${esc(it.name)}</text>`;
+  }
+  return `<g data-id="${it.id}" opacity="${op}" style="cursor:move">${g}</g>`;
+}
+
+function renderElev(A = analyze()) {
+  const R = state.room, w = view.wall, L = wallLen(w), C = R.ceiling, P = 34, Y = z => C - z;
+  elev.setAttribute('viewBox', `${-P - 14} ${-P} ${L + 2 * P + 14} ${C + 2 * P}`);
+  let s = `<defs><marker id="arrE" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0969da"/></marker></defs>`;
+  s += `<rect x="${-P - 14}" y="${-P}" width="${L + 2 * P + 14}" height="${C + 2 * P}" fill="#fff"/>`;
+  s += `<rect x="0" y="0" width="${L}" height="${C}" fill="#faf6ef" stroke="#24292f" stroke-width="1.2"/>`;
+  s += `<rect x="-6" y="${C}" width="${L + 12}" height="6" fill="#d6c6aa"/>`;
+  for (let z = 0; z <= C; z += 25) {
+    const major = z % 50 === 0;
+    s += `<line x1="${major ? -8 : -4}" y1="${Y(z)}" x2="0" y2="${Y(z)}" stroke="#8c959f" stroke-width=".6"/>`;
+    if (major && z > 0) s += `<line x1="0" y1="${Y(z)}" x2="${L}" y2="${Y(z)}" stroke="#ede4d3" stroke-width=".5" pointer-events="none"/>`;
+    if (major) s += `<text x="-10" y="${Y(z) + 3}" font-size="7.5" text-anchor="end" fill="#57606a">${z}</text>`;
+  }
+  s += `<text x="${L / 2}" y="${-P + 12}" font-size="10" text-anchor="middle" font-weight="600" fill="#24292f">${wallLabel(w)} · ${(L / 100).toFixed(2)} m wide · ceiling ${C} cm</text>`;
+  s += `<text x="2" y="${C + 18}" font-size="8" fill="#57606a">← your left</text><text x="${L - 2}" y="${C + 18}" font-size="8" text-anchor="end" fill="#57606a">your right →</text>`;
+  if (R.win.wall === w) {
+    const [a, b] = openingU(R.win), wn = R.win;
+    s += `<rect x="${a}" y="${Y(wn.head)}" width="${b - a}" height="${wn.head - wn.sill}" fill="#dff1ff" stroke="#54aeff" stroke-width="1"/>`;
+    s += `<line x1="${(a + b) / 2}" y1="${Y(wn.head)}" x2="${(a + b) / 2}" y2="${Y(wn.sill)}" stroke="#54aeff" stroke-width=".8"/>`;
+    s += `<rect x="${a - 2}" y="${Y(wn.sill)}" width="${b - a + 4}" height="3" fill="#8c959f"/>`;
+    s += `<text x="${(a + b) / 2}" y="${Y(wn.head) - 4}" font-size="8" text-anchor="middle" fill="#0969da">window · sill ${wn.sill} cm · top ${wn.head} cm</text>`;
+  }
+  if (R.door.wall === w) {
+    const [a, b] = openingU(R.door), hingeLeft = (R.door.hinge === 'start') === (w === 'top' || w === 'right');
+    s += `<rect x="${a}" y="${Y(R.door.h)}" width="${b - a}" height="${R.door.h}" fill="#ece2cf" stroke="#8c959f" stroke-width="1"/>`;
+    const hx = hingeLeft ? b - 8 : a + 8;
+    s += `<rect x="${hx - 3}" y="${Y(105)}" width="6" height="2" fill="#57606a"/>`;
+    s += `<text x="${(a + b) / 2}" y="${Y(R.door.h) - 4}" font-size="8" text-anchor="middle" fill="#57606a">door · ${R.door.h} cm</text>`;
+  }
+  const lim = view.depth === 'all' ? Infinity : +view.depth;
+  const vis = state.items.map(it => ({ it, sp: wallSpan(it, w) })).filter(o => o.sp.dist <= lim || o.it.id === selId)
+    .sort((a, b) => b.sp.dist - a.sp.dist || a.it.z - b.it.z);
+  for (const { it, sp } of vis) {
+    const op = it.id === selId || sp.dist <= 60 ? 1 : .4;
+    s += elevItemSVG(it, sp, w, op, { sel: it.id === selId, bad: A.bad.has(it.id), warn: A.warn.has(it.id) });
+  }
+  const sel = state.items.find(i => i.id === selId);
+  if (sel && R.showDims) {
+    const sp = wallSpan(sel, w), z0 = sel.z, z1 = sel.z + sel.h, cx = (sp.u0 + sp.u1) / 2;
+    const zm = Math.min(z1 - 8, z0 + Math.min(sel.h / 2, 40));
+    if (z0 > 1) s += dimLine(cx, Y(0), cx, Y(z0), f1(z0), '#0969da', 'arrE');
+    if (C - z1 > 1) s += dimLine(cx, Y(z1), cx, Y(C), f1(C - z1), '#0969da', 'arrE');
+    if (sp.u0 > 1) s += dimLine(0, Y(zm), sp.u0, Y(zm), f1(sp.u0), '#0969da', 'arrE');
+    if (L - sp.u1 > 1) s += dimLine(sp.u1, Y(zm), L, Y(zm), f1(L - sp.u1), '#0969da', 'arrE');
+    s += dimLine(sp.u1 + 9, Y(z0), sp.u1 + 9, Y(z1), 'h ' + f1(sel.h), '#57606a', 'arrE');
+  }
+  elev.innerHTML = s;
+  $('#wallTabs').innerHTML = ['top', 'right', 'bottom', 'left'].map(x => `<button data-wall="${x}" class="${x === w ? 'on' : ''}">${wallLabel(x)}</button>`).join(' ');
+  $('#depth').value = view.depth;
+  $('#elevNote').innerHTML = `Standing in the room facing the <b>${WALL_NAME[w].toLowerCase()}</b>. Items more than 60 cm from it are faded. Drag sideways or up/down (snaps to floor, ceiling and tops of items underneath; Alt = free). To stack items (e.g. boxes on the PAX), first put them over it in the floor plan.`;
+}
+
+// ---------- properties panel ----------
+function renderProps() {
+  const it = state.items.find(i => i.id === selId), el = $('#props');
+  if (!it) { el.innerHTML = `<h2 style="margin-top:0">Selection</h2><div class="note">Click a piece of furniture to edit it. The <b>front</b> is the side with the thick line, or the foot end of a bed. The hatched zone is the free space it needs: door swing, a pulled-out chair, or the MALM storage boxes (62 cm, switch the side if you put them on the other side).</div>`; return; }
+  el.innerHTML = `<h2 style="margin-top:0">Selection</h2>
+    <label>Name<input data-k="name" value="${esc(it.name)}"></label>
+    <div class="row"><label>Width (cm)<input data-k="w" type="number" value="${it.w}"></label><label>Depth (cm)<input data-k="d" type="number" value="${it.d}"></label></div>
+    <div class="row"><label>Centre X (cm)<input data-k="x" type="number" value="${f1(it.x)}"></label><label>Centre Y (cm)<input data-k="y" type="number" value="${f1(it.y)}"></label></div>
+    <div class="row"><label>Height (cm)<input data-k="h" type="number" value="${it.h}"></label><label>Mounted at (cm from floor)<input data-k="z" type="number" value="${f1(it.z)}"></label></div>
+    <div class="row"><label>Rotation (°)<input data-k="rot" type="number" step="15" value="${it.rot}"></label><label>Access zone depth (cm)<input data-k="clr" type="number" value="${it.clr}"></label></div>
+    <div class="row"><label>Access zone side<select data-k="clrSide">${['front', 'back', 'left', 'right'].map(o => `<option ${(it.clrSide || 'front') === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+      <label>Zone length (cm, blank = full)<input data-k="clrLen" type="number" value="${it.clrLen || ''}"></label></div>
+    <div class="row"><label>Colour<input data-k="color" type="color" value="${it.color}"></label><label>&nbsp;</label></div>
+    <div class="btns"><button data-a="rotl">⟲ 90°</button><button data-a="rotr">⟳ 90°</button><button data-a="dup">Duplicate</button><button data-a="del" class="danger">Delete</button></div>`;
+  el.querySelectorAll('[data-k]').forEach(inp => inp.addEventListener('change', () => {
+    const k = inp.dataset.k, num = ['w', 'd', 'h', 'z', 'x', 'y', 'rot', 'clr', 'clrLen'].includes(k);
+    let v = num ? parseFloat(inp.value) : inp.value;
+    if (k === 'clrLen' && !isFinite(v)) { delete it.clrLen; commit(); return render(); }
+    if (num && !isFinite(v)) return renderProps();
+    if (k === 'rot') v = ((v % 360) + 360) % 360;
+    if ((k === 'w' || k === 'd' || k === 'h') && v < 1) v = 1;
+    if (k === 'z' && v < 0) v = 0;
+    if (k === 'clr' && v < 0) v = 0;
+    it[k] = v; commit(); render(); if (k === 'rot') renderProps();
+  }));
+  el.querySelectorAll('button[data-a]').forEach(b => b.addEventListener('click', () => action(b.dataset.a)));
+}
+function syncXY() {
+  const it = state.items.find(i => i.id === selId); if (!it) return;
+  const x = $('#props input[data-k=x]'), y = $('#props input[data-k=y]');
+  const z = $('#props input[data-k=z]');
+  if (x) x.value = f1(it.x); if (y) y.value = f1(it.y); if (z) z.value = f1(it.z);
+}
+function renderAll() { render(); renderProps(); }
+
+function action(a) {
+  const it = state.items.find(i => i.id === selId); if (!it) return;
+  if (a === 'rotl' || a === 'rotr') {
+    it.rot = ((it.rot + (a === 'rotr' ? 90 : -90)) % 360 + 360) % 360;
+    [it.x, it.y] = snapPos(it, it.x, it.y, true);
+  }
+  if (a === 'dup') {
+    const c = mk({ ...it, id: undefined }); c.id = uid++;
+    [c.x, c.y] = snapPos(c, it.x + 20, it.y + 20, true);
+    state.items.push(c); selId = c.id;
+  }
+  if (a === 'del') { state.items = state.items.filter(i => i !== it); selId = null; }
+  commit(); renderAll();
+}
+
+// ---------- snapping ----------
+function snapPos(it, cx, cy, noMagnet) {
+  const R = state.room, { hx, hy } = halfExt(it), M = 8;
+  const fit = (raw, half, size, edges) => {
+    let best = null;
+    if (!noMagnet) for (const e of edges) for (const o of [0, 2 * half]) {
+      const dd = Math.abs(raw + o - e); if (dd < M && (!best || dd < best.dd)) best = { dd, v: e - o };
+    }
+    let v = best ? best.v : (R.grid > 0 ? Math.round(raw / R.grid) * R.grid : raw);
+    if (2 * half > size) return (size - 2 * half) / 2;
+    return Math.max(0, Math.min(size - 2 * half, v));
+  };
+  const others = state.items.filter(o => o.id !== it.id && o.kind !== 'rug').map(aabb);
+  const xe = [0, R.w, ...others.flatMap(b => [b.x0, b.x1])], ye = [0, R.h, ...others.flatMap(b => [b.y0, b.y1])];
+  return [fit(cx - hx, hx, R.w, xe) + hx, fit(cy - hy, hy, R.h, ye) + hy];
+}
+
+// ---------- interaction ----------
+function svgPt(e) { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
+let drag = null;
+let activePane = 'plan';
+svg.addEventListener('pointerdown', e => {
+  activePane = 'plan';
+  const wl = e.target.closest('[data-wall]');
+  if (wl) { view.wall = wl.dataset.wall; saveView(); return render(); }
+  const g = e.target.closest('[data-id]');
+  if (!g) { if (selId !== null) { selId = null; renderAll(); } return; }
+  const id = +g.dataset.id, it = state.items.find(i => i.id === id), p = svgPt(e);
+  selId = id; drag = { it, dx: it.x - p.x, dy: it.y - p.y, moved: false };
+  svg.setPointerCapture(e.pointerId); renderAll();
+});
+svg.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const p = svgPt(e), it = drag.it;
+  const raw = [p.x + drag.dx, p.y + drag.dy];
+  [it.x, it.y] = e.altKey ? raw : snapPos(it, raw[0], raw[1]);
+  drag.moved = true; render(); syncXY();
+});
+const endDrag = () => { if (drag) { drag = null; commit(); } };
+svg.addEventListener('pointerup', endDrag); svg.addEventListener('pointercancel', endDrag);
+
+function snapZ(it, z, free) {
+  const R = state.room, max = Math.max(0, R.ceiling - it.h);
+  if (!free) {
+    const P = itemPoly(it), cands = [0, max];
+    for (const o of state.items) if (o !== it && o.kind !== 'rug' && overlap(P, itemPoly(o))) cands.push(o.z + o.h, o.z - it.h);
+    let best = null;
+    for (const c of cands) { const dd = Math.abs(c - z); if (c >= 0 && c <= max && dd < 6 && (!best || dd < best.dd)) best = { dd, c }; }
+    z = best ? best.c : (R.grid > 0 ? Math.round(z / R.grid) * R.grid : z);
+  }
+  return Math.max(0, Math.min(max, z));
+}
+function moveAlongWall(it, u, free) {
+  const w = view.wall, tmp = { x: it.x, y: it.y };
+  setU(w, u, tmp);
+  if (free) { it.x = tmp.x; it.y = tmp.y; return; }
+  const [sx, sy] = snapPos(it, tmp.x, tmp.y);
+  if (w === 'top' || w === 'bottom') it.x = sx; else it.y = sy;
+}
+function elevPt(e) { const p = elev.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(elev.getScreenCTM().inverse()); }
+let edrag = null;
+elev.addEventListener('pointerdown', e => {
+  activePane = 'elev';
+  const g = e.target.closest('[data-id]');
+  if (!g) { if (selId !== null) { selId = null; renderAll(); } return; }
+  const it = state.items.find(i => i.id === +g.dataset.id), p = elevPt(e);
+  selId = it.id; edrag = { it, p0: p, uc: uOf(view.wall, it.x, it.y), z0: it.z };
+  elev.setPointerCapture(e.pointerId); renderAll();
+});
+elev.addEventListener('pointermove', e => {
+  if (!edrag) return;
+  const p = elevPt(e), it = edrag.it;
+  moveAlongWall(it, edrag.uc + p.x - edrag.p0.x, e.altKey);
+  it.z = snapZ(it, edrag.z0 - (p.y - edrag.p0.y), e.altKey);
+  render(); syncXY();
+});
+const endEDrag = () => { if (edrag) { edrag = null; commit(); } };
+elev.addEventListener('pointerup', endEDrag); elev.addEventListener('pointercancel', endEDrag);
+$('#wallTabs').addEventListener('click', e => { const b = e.target.closest('[data-wall]'); if (b) { view.wall = b.dataset.wall; saveView(); render(); } });
+$('#depth').addEventListener('change', e => { view.depth = e.target.value; saveView(); render(); });
+$('#divider').addEventListener('pointerdown', e => {
+  const panes = $('#panes'), r = panes.getBoundingClientRect(), col = getComputedStyle(panes).flexDirection === 'column';
+  const mv = ev => { const f = col ? (ev.clientY - r.top) / r.height : (ev.clientX - r.left) / r.width; $('#planPane').style.flexBasis = Math.max(15, Math.min(85, f * 100)) + '%'; };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); e.preventDefault();
+});
+
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input, select, textarea')) return;
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); return undo(); }
+  const it = state.items.find(i => i.id === selId); if (!it) return;
+  if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); return action('dup'); }
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return action('del'); }
+  if (e.key.toLowerCase() === 'r') return action(e.shiftKey ? 'rotl' : 'rotr');
+  if (e.key === 'Escape') { selId = null; return renderAll(); }
+  const st = e.shiftKey ? 10 : 1, mv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key];
+  if (mv && activePane === 'elev') {
+    e.preventDefault();
+    if (mv[0]) moveAlongWall(it, uOf(view.wall, it.x, it.y) + mv[0], true);
+    else it.z = snapZ(it, it.z - mv[1], true);
+    commit(); render(); syncXY(); return;
+  }
+  if (mv) { e.preventDefault(); it.x += mv[0]; it.y += mv[1]; commit(); render(); syncXY(); }
+});
+
+function addItem(o) {
+  const it = mk({ x: state.room.w / 2, y: state.room.h / 2, rot: 0, ...o });
+  const desk = /monitor/i.test(it.name) && state.items.find(i => i.kind === 'desk');
+  if (desk) { // monitor goes on the desk, near its back edge
+    it.rot = desk.rot; it.z = desk.z + desk.h;
+    const back = (desk.d - it.d) / 2 - 5, r = rad(desk.rot);
+    it.x = desk.x + Math.sin(r) * back; it.y = desk.y - Math.cos(r) * back;
+    state.items.push(it); selId = it.id; commit(); return renderAll();
+  }
+  if (it.z > 0.5) { // mounted items go flat against the wall currently shown in the wall view
+    it.rot = FACE_ROOM_ROT[view.wall];
+    [it.x, it.y] = wallMap(view.wall, wallLen(view.wall) / 2, it.d / 2);
+  }
+  [it.x, it.y] = snapPos(it, it.x, it.y, true);
+  state.items.push(it); selId = it.id; commit(); renderAll();
+}
+
+// ---------- palette ----------
+$('#palette').innerHTML = CATALOG.map(([grp, list], gi) => `<h2>${grp}</h2>` +
+  list.map(([n, w, d, k], i) => `<button data-g="${gi}" data-i="${i}">${n}<span>${w}×${d}×${withHZ({ name: n, kind: k }).h}</span></button>`).join('')).join('');
+$('#palette').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const [name, w, d, kind, clr, clrSide, clrLen] = CATALOG[b.dataset.g][1][b.dataset.i];
+  addItem({ name: name.replace(' + 2 boxes', ''), w, d, kind, clr, ...(clrSide && { clrSide, clrLen }) });
+});
+$('#cAdd').onclick = () => {
+  const w = parseFloat($('#cW').value), d = parseFloat($('#cD').value);
+  if (!(w > 0 && d > 0)) return alert('Enter a width and depth');
+  addItem({ name: $('#cName').value || 'Item', w, d, kind: $('#cK').value, clr: Math.max(0, parseFloat($('#cC').value) || 0),
+    h: Math.max(1, parseFloat($('#cH').value) || 80), z: Math.max(0, parseFloat($('#cZ').value) || 0) });
+};
+
+// ---------- room settings ----------
+function syncRoomInputs() {
+  const R = state.room;
+  $('#rW').value = R.w; $('#rH').value = R.h; $('#rC').value = R.ceiling; $('#dH').value = R.door.h; $('#wS').value = R.win.sill; $('#wT').value = R.win.head;
+  $('#dWall').value = R.door.wall; $('#dHinge').value = R.door.hinge; $('#dPos').value = R.door.pos; $('#dW').value = R.door.w;
+  $('#wWall').value = R.win.wall; $('#wPos').value = R.win.pos; $('#wW').value = R.win.w;
+  $('#grid').value = R.grid; $('#showGrid').checked = R.showGrid; $('#showClr').checked = R.showClr; $('#showDims').checked = R.showDims;
+}
+function readRoom() {
+  const R = state.room, n = (s, min = 0) => Math.max(min, parseFloat($(s).value) || 0);
+  R.w = n('#rW', 50); R.h = n('#rH', 50); R.ceiling = n('#rC', 150);
+  R.door = { wall: $('#dWall').value, hinge: $('#dHinge').value, w: n('#dW', 30), pos: 0, h: Math.min(n('#dH', 100), R.ceiling) };
+  R.door.pos = Math.min(n('#dPos'), wallLen(R.door.wall) - R.door.w);
+  R.win = { wall: $('#wWall').value, w: n('#wW', 10), pos: 0, sill: Math.min(n('#wS'), R.ceiling - 10) };
+  R.win.head = Math.max(R.win.sill + 10, Math.min(n('#wT'), R.ceiling));
+  R.win.pos = Math.min(n('#wPos'), wallLen(R.win.wall) - R.win.w);
+  R.grid = n('#grid'); R.showGrid = $('#showGrid').checked; R.showClr = $('#showClr').checked; R.showDims = $('#showDims').checked;
+  syncRoomInputs(); commit(); render();
+}
+document.querySelectorAll('#right > .row input, #right > .row select, #right > label.chk input').forEach(i => i.addEventListener('change', readRoom));
+
+// ---------- toolbar ----------
+const layouts = () => { try { return JSON.parse(localStorage.getItem(KEY_LAYOUTS)) || {}; } catch { return {}; } };
+function syncLayouts(sel) {
+  const L = layouts(), names = Object.keys(L);
+  $('#layoutSel').innerHTML = names.length ? names.map(n => `<option ${n === sel ? 'selected' : ''}>${esc(n)}</option>`).join('') : '<option value="">(no saved layouts)</option>';
+}
+$('#lSave').onclick = () => {
+  const name = prompt('Layout name:', `Layout ${Object.keys(layouts()).length + 1}`); if (!name) return;
+  const L = layouts(); L[name] = state; localStorage.setItem(KEY_LAYOUTS, JSON.stringify(L)); syncLayouts(name);
+};
+$('#lLoad').onclick = () => {
+  const L = layouts(), n = $('#layoutSel').value; if (!L[n]) return;
+  state = normalize(structuredClone(L[n])); uid = Math.max(0, ...state.items.map(i => i.id)) + 1; selId = null; commit(); syncRoomInputs(); renderAll();
+};
+$('#lDel').onclick = () => {
+  const L = layouts(), n = $('#layoutSel').value; if (!L[n] || !confirm(`Delete layout "${n}"?`)) return;
+  delete L[n]; localStorage.setItem(KEY_LAYOUTS, JSON.stringify(L)); syncLayouts();
+};
+$('#undo').onclick = undo;
+$('#clear').onclick = () => { if (!confirm('Remove all furniture?')) return; state.items = []; selId = null; commit(); renderAll(); };
+$('#starter').onclick = () => { state.items = STARTER_ITEMS.map(mk); selId = null; commit(); renderAll(); };
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+$('#json').onclick = () => download(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), 'bedroom-layout.json');
+$('#importBtn').onclick = () => $('#importFile').click();
+$('#importFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const s = JSON.parse(await f.text()); if (!s.room || !Array.isArray(s.items)) throw 0; state = normalize(s); uid = Math.max(0, ...s.items.map(i => i.id)) + 1; selId = null; commit(); syncRoomInputs(); renderAll(); }
+  catch { alert('Not a valid layout file'); }
+  e.target.value = '';
+};
+function exportPng(el, name) {
+  const keep = selId; selId = null; render();
+  const xml = new XMLSerializer().serializeToString(el); selId = keep; render();
+  const vb = el.viewBox.baseVal, k = 3, img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'); c.width = vb.width * k; c.height = vb.height * k;
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); c.toBlob(b => download(b, name));
+  };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+}
+$('#png').onclick = () => exportPng(svg, 'bedroom-layout.png');
+$('#pngElev').onclick = () => exportPng(elev, `bedroom-${view.wall}-wall.png`);
+
+{ const L = layouts(); let ch = false;
+  for (const [n, its] of Object.entries(PRESETS)) if (!L[n]) { L[n] = { room: structuredClone(DEFAULT_ROOM), items: its.map((o, i) => withHZ({ id: i + 1, color: COLORS[o.kind], ...o })) }; ch = true; }
+  if (ch) localStorage.setItem(KEY_LAYOUTS, JSON.stringify(L)); }
+syncRoomInputs(); syncLayouts(Object.keys(PRESETS)[0]); renderAll();
+localStorage.setItem(KEY, last);
+</script>
+</body>
+</html>

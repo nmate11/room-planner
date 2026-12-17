@@ -13,12 +13,14 @@ export function Field({ value, onCommit, type = 'text', id, step, min, ariaLabel
   const shown = String(value);
   const [draft, setDraft] = useState<string | null>(null);
   const ref = useRef<HTMLInputElement>(null);
+  // The commit target is fixed when editing starts, so selecting another item mid-edit still updates the edited one.
+  const target = useRef(onCommit);
   useEffect(() => { if (document.activeElement !== ref.current) setDraft(null); }, [shown]);
-  const commit = () => { if (draft !== null && draft !== shown) onCommit(draft); setDraft(null); };
+  const commit = () => { if (draft !== null && draft !== shown) target.current(draft); setDraft(null); };
   return (
     <input ref={ref} id={id} type={type} step={step} min={min} aria-label={ariaLabel} placeholder={placeholder}
       value={draft ?? shown}
-      onChange={e => setDraft(e.target.value)}
+      onChange={e => { if (draft === null) target.current = onCommit; setDraft(e.target.value); }}
       onBlur={commit}
       onKeyDown={e => { if (e.key === 'Enter') { commit(); (e.target as HTMLInputElement).blur(); } }} />
   );

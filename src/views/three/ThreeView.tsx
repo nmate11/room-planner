@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -6,6 +6,7 @@ import { T, openingsFor, polyArea, shapeBBox } from '../../model';
 import type { HomeRoom, Pt } from '../../model';
 import { S, set, useStore } from '../../store/store';
 import { Item3D } from './Item3D';
+import { Door3D, doorKey } from './Door3D';
 import { wallPieces, type Prism } from './walls3d';
 
 /** Geometry for a plan-space footprint extruded upwards: shape (x, -y) extruded along z, then rotated so z is up. */
@@ -38,6 +39,13 @@ function Walls({ rm, key3d }: { rm: HomeRoom; key3d: string }) {
   </>;
 }
 
+/** With ?debug3d in the URL, expose the scene for scripted checks. */
+function DebugHook() {
+  const scene = useThree(st => st.scene);
+  useEffect(() => { if (/[?&]debug3d\b/.test(location.search)) (window as unknown as { __scene3d?: THREE.Scene }).__scene3d = scene; }, [scene]);
+  return null;
+}
+
 function Rig({ center, size, fitKey }: { center: [number, number, number]; size: number; fitKey: string }) {
   const { camera, controls } = useThree() as unknown as { camera: THREE.PerspectiveCamera; controls: { target: THREE.Vector3; update: () => void } | null };
   useEffect(() => {
@@ -67,6 +75,18 @@ export default function ThreeView() {
     if (S().view.scope === 'home') set({ homeSel: rm.id });
     else set({ selId: id });
   };
+  // Doors: the owning room draws its leaf; in a single room, connecting doors from neighbours are drawn too.
+  const [openDoors, setOpenDoors] = useState<Set<string>>(() => new Set());
+  const doors = rooms.flatMap(rm => {
+    const ops = openingsFor(s.home, rm);
+    return ops.filter(o => o.type === 'door' && (!o.linked || !homeScope)).map(o => ({ rm, o, ops, key: doorKey(rm.id, o) }));
+  });
+  const toggle = (key: string) => (e: ThreeEvent<MouseEvent>) => {
+    if (e.delta > 4) return;
+    e.stopPropagation();
+    setOpenDoors(prev => { const n = new Set(prev); n.has(key) ? n.delete(key) : n.add(key); return n; });
+  };
+  const allOpen = doors.length > 0 && doors.every(d => openDoors.has(d.key));
   const area = rooms.reduce((t, r) => t + Math.abs(polyArea(r.room.shape)), 0);
 
   return <>
@@ -80,12 +100,17 @@ export default function ThreeView() {
         <group key={rm.id} position={[rm.x, k * 0.01, rm.y]}>
           <Floor rm={rm} />
           <Walls rm={rm} key3d={homeKey + rm.id} />
+          {doors.filter(d => d.rm === rm).map(d => <Door3D key={d.key} R={rm.room} o={d.o} ops={d.ops} open={openDoors.has(d.key)} onToggle={toggle(d.key)} />)}
           {rm.items.map(it => <Item3D key={it.id} it={it} selected={homeScope ? false : it.id === s.selId} onPick={pick(rm, it.id)} />)}
         </group>
       ))}
       <OrbitControls makeDefault enableDamping maxPolarAngle={Math.PI / 2 - 0.05} minDistance={50} maxDistance={size * 6 + 1000} />
+      <DebugHook />
       <Rig center={center} size={size} fitKey={fitKey} />
     </Canvas>
-    <div className="hint">3D view · drag to orbit, scroll to zoom, right-drag to pan · {(area / 1e4).toFixed(1)} m² · click an item to select it</div>
+    {doors.length > 0 && <div className="doorCtl">
+      <button onClick={() => setOpenDoors(allOpen ? new Set() : new Set(doors.map(d => d.key)))}>{allOpen ? 'Close all doors' : 'Open all doors'}</button>
+    </div>}
+    <div className="hint">3D view · drag to orbit, scroll to zoom, right-drag to pan · click a door to open or close it · {(area / 1e4).toFixed(1)} m²</div>
   </>;
 }

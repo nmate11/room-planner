@@ -1,6 +1,6 @@
 # Room planner
 
-A to-scale room and furniture planner that runs in your browser, with a floor plan, a Wall view (each wall seen straight on) and a 3D view. Switch between Floor plan, Wall view, Both or 3D in the toolbar.
+A to-scale room and furniture planner that runs in your browser, with a floor plan, a Wall view (each wall seen straight on) and a 3D view (click a door to open or close it, or use “Open all doors”). Switch between Floor plan, Wall view, Both or 3D in the toolbar.
 
 **Open it:** https://nmate11.github.io/room-planner/
 

@@ -41,7 +41,9 @@ function Walls({ rm, key3d }: { rm: HomeRoom; key3d: string }) {
 function Rig({ center, size, fitKey }: { center: [number, number, number]; size: number; fitKey: string }) {
   const { camera, controls } = useThree() as unknown as { camera: THREE.PerspectiveCamera; controls: { target: THREE.Vector3; update: () => void } | null };
   useEffect(() => {
-    camera.position.set(center[0] + size * 0.55, size * 0.95 + 150, center[2] + size * 1.0);
+    // Far enough to see the whole footprint (fov 45°), looking down at roughly 50°.
+    const dist = size * 1.25 + 250, dir = new THREE.Vector3(0.35, 1.05, 0.8).normalize();
+    camera.position.set(center[0] + dir.x * dist, dir.y * dist, center[2] + dir.z * dist);
     camera.near = 1; camera.far = size * 20 + 5000; camera.updateProjectionMatrix();
     if (controls) { controls.target.set(center[0], 60, center[2]); controls.update(); }
     else camera.lookAt(center[0], 60, center[2]);

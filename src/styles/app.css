@@ -124,7 +124,7 @@
     #toolbar .dd[data-for=roomSel] { min-width:100px; }
     #toolbar .mbtn, #toolbar #share { padding:4px 8px; }
   }
-  @container (max-width: 660px) { #toolbar { flex-wrap:wrap !important; } }
+  @container (max-width: 625px) { #toolbar { flex-wrap:wrap !important; } }
   .menu { position:relative; }
   .mlist { display:none; position:absolute; right:0; top:calc(100% + 6px); min-width:240px; background:var(--card); border:1px solid var(--b); border-radius:10px; box-shadow:0 8px 24px rgba(43,41,38,.12); padding:6px; z-index:20; max-height:70vh; overflow:auto; }
   .menu.open .mlist { display:block; }
@@ -192,5 +192,7 @@
   #threePane canvas { display:block; }
   #threePane .hint { position:absolute; left:12px; bottom:10px; color:var(--mut); font-size:14px; pointer-events:none; }
   #threePane .loading { position:absolute; inset:0; display:grid; place-items:center; color:var(--mut); }
+  #modeSw .sm { display:none; }
+  @container (max-width: 760px) { #modeSw .lg { display:none; } #modeSw .sm { display:inline; } }
   .dd-opt:disabled { opacity:.4; cursor:default; }
   #banner .keys { width:100%; }

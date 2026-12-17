@@ -80,7 +80,7 @@ function LayoutsMenu() {
   }}</Menu>;
 }
 
-const MODES: [ViewMode, string][] = [['plan', 'Floor plan'], ['wall', 'Wall view'], ['both', 'Both'], ['3d', '3D view']];
+const MODES: [ViewMode, string, string][] = [['plan', 'Floor plan', 'Plan'], ['wall', 'Wall view', 'Wall'], ['both', 'Both', 'Both'], ['3d', '3D view', '3D']];
 export const effectiveMode = (): ViewMode => { const v = S().view; return v.scope === 'home' && (v.mode === 'wall' || v.mode === 'both') ? 'plan' : v.mode; };
 
 export function Toolbar({ planRef, elevRef }: { planRef: React.RefObject<SVGSVGElement>; elevRef: React.RefObject<SVGSVGElement> }) {
@@ -94,10 +94,10 @@ export function Toolbar({ planRef, elevRef }: { planRef: React.RefObject<SVGSVGE
       <Dropdown id="roomSel" title="Switch between rooms or the whole home" value={home ? 'home' : String(s.view.room)} options={roomOpts}
         onChange={v => v === '__add' ? addRoomFlow() : v === 'home' ? openHome() : openRoom(+v)} />
       <span id="modeSw" className="seg" title="Which views to show">
-        {MODES.map(([k, label]) => {
+        {MODES.map(([k, label, short]) => {
           const dis = home && (k === 'wall' || k === 'both');
           return <button key={k} data-mode={k} className={m === k ? 'on' : ''} disabled={dis} title={dis ? 'Wall view is available when a single room is open' : ''}
-            onClick={() => { setView({ mode: k }); if (k !== 'both') useStore.setState({ activePane: k === 'wall' ? 'elev' : 'plan' }); }}>{label}</button>;
+            onClick={() => { setView({ mode: k }); if (k !== 'both') useStore.setState({ activePane: k === 'wall' ? 'elev' : 'plan' }); }}><span className="lg">{label}</span><span className="sm">{short}</span></button>;
         })}
       </span>
       <span className="grow" />

@@ -15,7 +15,7 @@ export function snapPos(rm: HomeRoom, it: Item, cx: number, cy: number, noMagnet
     if (2 * half > size) return (size - 2 * half) / 2;
     return Math.max(0, Math.min(size - 2 * half, v));
   };
-  const others = rm.items.filter(o => o.id !== it.id && o.kind !== 'rug').map(aabb);
+  const others = rm.items.filter(o => o.id !== it.id && o.kind !== 'rug' && o.kind !== 'socket').map(aabb);
   const E = edgesOf(R), xw = E.filter(e => Math.abs(e.d[0]) < 1e-6).map(e => e.a[0]), yw = E.filter(e => Math.abs(e.d[1]) < 1e-6).map(e => e.a[1]);
   const xe = [0, R.w, ...xw, ...others.flatMap(b => [b.x0, b.x1])], ye = [0, R.h, ...yw, ...others.flatMap(b => [b.y0, b.y1])];
   return [fit(cx - hx, hx, R.w, xe) + hx, fit(cy - hy, hy, R.h, ye) + hy];

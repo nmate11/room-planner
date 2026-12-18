@@ -22,6 +22,32 @@ export function ItemShape({ it, st, showClr }: { it: Item; st: ItemSt; showClr: 
   } else if (it.kind === 'chair') {
     g.push(<rect key="b" x={x0} y={y0} width={w} height={d} rx={Math.min(w, d) * .3} fill={it.color} stroke={stroke} strokeWidth={sw} />);
     g.push(<rect key="back" x={x0 + 4} y={y0 + 2} width={w - 8} height={Math.min(12, d * .25)} rx={4} fill={shade(it.color, -.15)} />);
+  } else if (it.kind === 'bath' && /shower/i.test(it.name)) {
+    const k = Math.min(w, d) * .25, x1 = w / 2, y1 = d / 2, rx = w - k, ry = d - k;
+    const tray = `M${x0} ${y0}H${x1}V${y0 + k}A${rx} ${ry} 0 0 1 ${x0 + k} ${y1}H${x0}Z`;
+    g.push(<path key="b" d={tray} fill={it.color} stroke={stroke} strokeWidth={sw} />);
+    g.push(<path key="glass" d={`M${x1 - 1.5} ${y0 + k}A${rx - 1.5} ${ry - 1.5} 0 0 1 ${x0 + k} ${y1 - 1.5}`} fill="none" stroke="#9FB3C2" strokeWidth={1.6} />);
+    g.push(<circle key="drain" cx={x0 + w * .3} cy={y0 + d * .3} r={3} fill="none" stroke="#7D776F" strokeWidth={.8} />);
+  } else if (it.kind === 'bath' && /toilet tank/i.test(it.name)) {
+    g.push(<rect key="b" x={x0} y={y0} width={w} height={d} rx={3} fill={it.color} stroke={stroke} strokeWidth={sw} />);
+    g.push(<rect key="btn" x={-4} y={-2.5} width={8} height={5} rx={1.5} fill="none" stroke="#7D776F" strokeWidth={.7} />);
+  } else if (it.kind === 'bath' && /toilet/i.test(it.name)) {
+    const back = Math.min(16, d * .3);
+    g.push(<rect key="back" x={x0 + 3} y={y0} width={w - 6} height={back} rx={3} fill={it.color} stroke={stroke} strokeWidth={sw} />);
+    g.push(<ellipse key="b" cx={0} cy={y0 + back + (d - back) / 2} rx={w / 2} ry={(d - back) / 2 + 2} fill={it.color} stroke={stroke} strokeWidth={sw} />);
+    g.push(<ellipse key="in" cx={0} cy={y0 + back + (d - back) / 2 + 2} rx={w / 2 - 6} ry={(d - back) / 2 - 6} fill="#fff" stroke="#B3ADA4" strokeWidth={.6} />);
+  } else if (it.kind === 'bath' && /sink/i.test(it.name)) {
+    g.push(<rect key="b" x={x0} y={y0} width={w} height={d} rx={4} fill={it.color} stroke={stroke} strokeWidth={sw} />);
+    g.push(<ellipse key="basin" cx={0} cy={d * .08} rx={w / 2 - 7} ry={d / 2 - 9} fill="#fff" stroke="#B3ADA4" strokeWidth={.6} />);
+    g.push(<circle key="tap" cx={0} cy={y0 + 5} r={2.2} fill="#9FA4A8" />);
+  } else if (it.kind === 'bath') { // bathtub
+    g.push(<rect key="b" x={x0} y={y0} width={w} height={d} rx={4} fill={it.color} stroke={stroke} strokeWidth={sw} />);
+    g.push(<rect key="in" x={x0 + 7} y={y0 + 7} width={w - 14} height={d - 14} rx={Math.min(w, d) * .3} fill="#fff" stroke="#B3ADA4" strokeWidth={.6} />);
+    g.push(<circle key="drain" cx={x0 + 18} cy={0} r={2.5} fill="none" stroke="#7D776F" strokeWidth={.8} />);
+  } else if (it.kind === 'socket') {
+    g.push(<rect key="b" x={x0} y={y0} width={w} height={d} rx={1} fill={it.color} stroke={stroke} strokeWidth={sw} />);
+    const n = Math.max(1, Math.round(w / 7.5));
+    for (let i = 0; i < n; i++) g.push(<circle key={'s' + i} cx={x0 + (i + .5) * w / n} cy={0} r={1} fill="#7D776F" />);
   } else if (it.kind === 'round') {
     g.push(<ellipse key="b" rx={w / 2} ry={d / 2} fill={it.color} stroke={stroke} strokeWidth={sw} />);
   } else {

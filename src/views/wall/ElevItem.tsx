@@ -62,6 +62,28 @@ export function ElevItem({ R, it, sp, w, op, st }: { R: Room; it: Item; sp: { u0
       if (face === 'front') g.push(rect(u0 + W * .2, Y(z1 - it.h * .18), W * .6, it.h * .64, '#c9b79c'),
         <path key={n++} d={`M${u0 + W * .2} ${Y(z0 + it.h * .18)}L${u0 + W * .42} ${Y(z0 + it.h * .48)}L${u0 + W * .56} ${Y(z0 + it.h * .32)}L${u0 + W * .66} ${Y(z0 + it.h * .42)}L${u0 + W * .8} ${Y(z0 + it.h * .18)}Z`} fill="#8a9a7b" />);
     }
+  } else if (it.kind === 'socket') {
+    g.push(box(u0, u1, z0, z1, col, 1.2));
+    if (face === 'front') {
+      const k = Math.max(1, Math.round(W / 7.5)), r0 = Math.min(it.h, W / k) * .32;
+      for (let i = 0; i < k; i++) { const cx = u0 + (i + .5) * W / k, cy = Y(z0 + it.h / 2);
+        g.push(<circle key={n++} cx={cx} cy={cy} r={r0} fill="none" stroke="#7D776F" strokeWidth={.5} />,
+          <circle key={n++} cx={cx - r0 * .38} cy={cy} r={.5} fill="#3B3733" />, <circle key={n++} cx={cx + r0 * .38} cy={cy} r={.5} fill="#3B3733" />); }
+    }
+  } else if (it.kind === 'bath' && /shower/i.test(name)) {
+    g.push(box(u0, u1, z0, z0 + 6, col, 1));
+    g.push(<rect key={n++} x={u0 + 1} y={Y(z1)} width={Math.max(0, W - 2)} height={Math.max(0, it.h - 6)} fill="#CFE3EE" fillOpacity={.35} stroke="#9FB3C2" strokeWidth={.8} />);
+    g.push(ln(u0 + W * .2, z1 - 20, u0 + W * .2, z0 + 120, '#9FA4A8', 1.2), <circle key={n++} cx={u0 + W * .2} cy={Y(z1 - 20)} r={4} fill="#9FA4A8" />);
+  } else if (it.kind === 'bath' && /toilet tank/i.test(name)) {
+    g.push(box(u0, u1, z0, z1, col, 3));
+    if (face === 'front') g.push(box((u0 + u1) / 2 - 4, (u0 + u1) / 2 + 4, z1 - 2, z1 + .5, '#9FA4A8', 1));
+  } else if (it.kind === 'bath' && /toilet/i.test(name)) {
+    g.push(box(u0 + W * .12, u1 - W * .12, z0, z0 + it.h * .6, col, 3), box(u0, u1, z0 + it.h * .6, z1, col, 4));
+  } else if (it.kind === 'bath' && /sink/i.test(name)) {
+    g.push(box(u0, u1, z0, z1, col, 4), box((u0 + u1) / 2 - 1.5, (u0 + u1) / 2 + 1.5, z1, z1 + 12, '#9FA4A8'), box((u0 + u1) / 2 - 1.5, (u0 + u1) / 2 + 7, z1 + 10, z1 + 13, '#9FA4A8'));
+    if (z0 > 20) g.push(box((u0 + u1) / 2 - 3, (u0 + u1) / 2 + 3, z0 - 25, z0, '#B3ADA4'));
+  } else if (it.kind === 'bath') {
+    g.push(box(u0, u1, z0, z1, col, 2), ln(u0 + 2, z1 - 4, u1 - 2, z1 - 4, '#B3ADA4'));
   } else if (it.kind === 'tv') {
     g.push(box(u0, u1, z0, z1, '#3B3733', 1.5));
     if (face === 'front') g.push(rect(u0 + 2, Y(z1 - 2), W - 4, it.h - 4, '#3d444d'));

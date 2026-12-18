@@ -9,7 +9,7 @@ export const MATERIALS: [string, string][] = [
 ];
 
 export const COLORS: Record<string, string> = {
-  bed: '#cdbbe9', wardrobe: '#e8c79b', storage: '#ead7b4', desk: '#b9d8c2', chair: '#9fc5b0', round: '#a6d49a', rug: '#e4b8b8', box: '#c9d3de', tv: '#6e7781', wall: '#b8c4d6',
+  bed: '#cdbbe9', wardrobe: '#e8c79b', storage: '#ead7b4', desk: '#b9d8c2', chair: '#9fc5b0', round: '#a6d49a', rug: '#e4b8b8', box: '#c9d3de', tv: '#6e7781', wall: '#b8c4d6', bath: '#F2F4F3', socket: '#FBFAF7',
 };
 
 /** [name, w, d, kind, frontClearance, clrSide?, clrLen?] */
@@ -30,6 +30,13 @@ export const CATALOG: [string, CatalogEntry[]][] = [
     ['Picture ledge 115', 115, 9, 'wall', 0], ['Wall reading lamp', 20, 20, 'wall', 0], ['Floor lamp', 40, 40, 'round', 0],
     ['Floating shelf 60', 60, 20, 'wall', 0], ['Floating shelf 90', 90, 23, 'wall', 0],
     ['Picture frame 50×70', 50, 3, 'wall', 0], ['Picture frame 70×100', 70, 3, 'wall', 0],
+  ]],
+  ['Bathroom', [
+    ['Bathtub 70×170', 170, 70, 'bath', 60], ['Corner shower 90×90 (rounded)', 90, 90, 'bath', 60],
+    ['Bathroom sink', 60, 45, 'bath', 55], ['Toilet', 38, 55, 'bath', 60], ['Toilet tank', 40, 18, 'bath', 0],
+  ]],
+  ['Electrical', [
+    ['Plug socket (single)', 8, 4, 'socket', 0], ['Plug socket (double)', 15, 4, 'socket', 0], ['Plug socket (triple)', 22, 4, 'socket', 0],
   ]],
   ['Desk setup', [
     ['Ultrawide monitor 34"', 81, 25, 'tv', 0],
@@ -62,9 +69,10 @@ const HZ_RULES: [RegExp, number, number?][] = [
   [/radiator/, 60, 10], [/helmer/, 69], [/alex/, 70], [/skubb|storage box/, 19],
   [/wall shelf/, 4, 150], [/floating shelf/, 4, 160], [/monitor/, 50, 75],
   [/picture frame 50/, 70, 140], [/picture frame 70/, 100, 125], [/skådis|pegboard/, 56, 100], [/picture ledge/, 5, 120], [/wall .*lamp/, 25, 115],
+  [/bathtub/, 58], [/shower/, 200], [/bathroom sink/, 18, 67], [/toilet tank/, 40, 40], [/toilet/, 40], [/socket/, 8, 30],
   [/desk/, 75],
 ];
-const KIND_H: Record<string, number> = { bed: 90, wardrobe: 200, storage: 80, desk: 75, chair: 85, round: 45, rug: 1, box: 80, tv: 65, wall: 30 };
+const KIND_H: Record<string, number> = { bed: 90, wardrobe: 200, storage: 80, desk: 75, chair: 85, round: 45, rug: 1, box: 80, tv: 65, wall: 30, bath: 60, socket: 8 };
 
 /** Fill in missing height (h) and mounting height (z) from the item's name and kind. Mutates and returns the item. */
 export function withHZ<T extends { name: string; kind: string; h?: number; z?: number }>(it: T): T & { h: number; z: number } {

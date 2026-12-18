@@ -13,14 +13,14 @@ export function analyze(home: Home, rm: HomeRoom): Analysis {
   const ops = openingsFor(home, rm);
   const doors = ops.filter(o => o.type === 'door' && o.swing !== 'out').map(o => ({ o, S: doorSector(R, o).sector }));
   const wins = ops.filter(o => o.type === 'window');
-  const solids = rm.items.filter(i => i.kind !== 'rug');
+  const solids = rm.items.filter(i => i.kind !== 'rug' && i.kind !== 'socket');
   for (const it of rm.items) {
     const P = itemPoly(it);
     if (outside(P)) { bad.add(it.id); msgs.push(['bad', `${it.name} sticks out of the room`]); }
-    const dHit = it.kind !== 'rug' && doors.find(d => it.z < (d.o.h ?? 211) && overlap(P, d.S));
+    const dHit = it.kind !== 'rug' && it.kind !== 'socket' && doors.find(d => it.z < (d.o.h ?? 211) && overlap(P, d.S));
     if (dHit) { bad.add(it.id); msgs.push(['bad', `${it.name} blocks the ${dHit.o.linked ? `door from ${dHit.o.fromRoom}` : 'door swing'}`]); }
     if (it.z + it.h > R.ceiling + 0.5) { bad.add(it.id); msgs.push(['bad', `${it.name} is taller than the ceiling (top at ${f1(it.z + it.h)} cm, ceiling ${R.ceiling} cm)`]); }
-    for (const wo of it.kind === 'rug' ? [] : wins) {
+    for (const wo of it.kind === 'rug' || it.kind === 'socket' ? [] : wins) {
       const ws = wallSpan(R, it, wo.wall), sill = wo.sill ?? 110, head = wo.head ?? 240;
       if (ws.dist > -1 && ws.dist < 40 && ws.u0 < wo.t0 + wo.w - 0.5 && ws.u1 > wo.t0 + 0.5 && it.z < head && it.z + it.h > sill + 0.5) {
         warn.add(it.id); msgs.push(['warn', `${it.name} covers part of a window (top at ${f1(it.z + it.h)} cm, sill at ${sill} cm)`]); break;

@@ -172,3 +172,25 @@ describe('analysis', () => {
     expect(analyze(home, b).msgs).toContainEqual(['bad', 'Chair blocks the door from Hall']);
   });
 });
+
+import { CATALOG as CAT2, makeItem as mk2 } from './catalog';
+import { analyze as an2 } from './analysis';
+describe('bathroom & sockets', () => {
+  it('catalog has bathroom items and sockets with sensible heights', () => {
+    const all = CAT2.flatMap(([, l]) => l).map(([name, w, d, kind]) => mk2(1, { name, w, d, kind }));
+    const byName = (n: string) => all.find(i => i.name.startsWith(n))!;
+    expect(byName('Bathtub 70×170')).toMatchObject({ w: 170, d: 70, h: 58, z: 0 });
+    expect(byName('Corner shower')).toMatchObject({ w: 90, d: 90, h: 200 });
+    expect(byName('Bathroom sink').z).toBe(67);
+    expect(byName('Toilet tank')).toMatchObject({ h: 40, z: 40 });
+    expect(byName('Toilet')).toMatchObject({ h: 40, z: 0 });
+    expect(byName('Plug socket (double)')).toMatchObject({ kind: 'socket', h: 8, z: 30 });
+  });
+  it('a socket behind furniture is not a collision', () => {
+    const rm = { id: 1, name: 'R', x: 0, y: 0, room: { shape: [[0, 0], [300, 0], [300, 300], [0, 300]], ceiling: 263, openings: [], grid: 5, showGrid: true, showClr: true, showDims: true, w: 300, h: 300 },
+      items: [mk2(1, { name: 'Dresser', w: 80, d: 45, kind: 'storage', x: 150, y: 150 }), mk2(2, { name: 'Plug socket (single)', w: 8, d: 4, kind: 'socket', x: 150, y: 150 })] };
+    const home = { name: 'H', rooms: [rm] };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    expect(an2(home as any, rm as any).msgs.filter(m => /overlaps/.test(m[1]))).toEqual([]);
+  });
+});

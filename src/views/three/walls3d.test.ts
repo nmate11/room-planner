@@ -40,3 +40,21 @@ describe('3D wall pieces', () => {
     expect(solids.some(p => p.z0 === 211)).toBe(true);
   });
 });
+
+import { wallFacesCamera, piecesForMode, LOW_WALL } from './walls3d';
+import { edgesOf as edges2 } from '../../model';
+describe('cutaway walls', () => {
+  const R = { shape: [[0, 0], [300, 0], [300, 400], [0, 400]] } as never;
+  const E = edges2(R); // top, right, bottom, left — normals point into the room
+  const facing = (cx: number, cy: number) => E.filter(e => wallFacesCamera(e, cx, cy)).map(e => e.i);
+  it('fades only the walls between the camera and the room', () => {
+    expect(facing(150, -500)).toEqual([0]);          // camera in front of the top wall
+    expect(facing(800, 900)).toEqual([1, 2]);        // corner view: right + bottom walls
+    expect(facing(150, 200)).toEqual([]);            // above the room
+  });
+  it('low walls are capped and lose their glass; no walls removes everything', () => {
+    const p = { solids: [{ quad: [], z0: 0, z1: 263, wall: 0 }, { quad: [], z0: 240, z1: 263, wall: 1 }], panes: [{ quad: [], z0: 110, z1: 240, wall: 2 }] };
+    expect(piecesForMode(p as never, 'low')).toEqual({ solids: [{ quad: [], z0: 0, z1: LOW_WALL, wall: 0 }], panes: [] });
+    expect(piecesForMode(p as never, 'none')).toEqual({ solids: [], panes: [] });
+  });
+});

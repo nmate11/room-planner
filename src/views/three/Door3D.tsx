@@ -26,26 +26,41 @@ export function doorPose(R: Room, o: LiveOpening) {
  * A door leaf hinged on its wall. `open` swings it 90° towards its swing side (into this room,
  * or outward); the angle eases towards the target every frame, so toggling animates.
  */
-export function Door3D({ R, o, ops, open, onToggle }: {
+export function Door3D({ R, o, ops, open, onToggle, opacity }: {
   R: Room; o: LiveOpening; ops: LiveOpening[]; open: boolean; onToggle: (e: ThreeEvent<MouseEvent>) => void;
+  /** current opacity of the door (follows its wall when cut away); below 0.5 the door ignores clicks */
+  opacity?: () => number;
 }) {
   const { hinge: [hx, hy], closed, open: opened } = doorPose(R, o);
   const target = open ? opened : closed;
   const g = useRef<THREE.Group>(null), cur = useRef(target);
+  const alpha = useRef(1);
   useFrame((_, dt) => {
     if (!g.current) return;
     const d = target - cur.current;
     cur.current = Math.abs(d) < 1e-3 ? target : cur.current + d * Math.min(1, dt * 5);
     g.current.rotation.y = cur.current;
+    const a = opacity ? opacity() : 1;
+    if (a !== alpha.current) {
+      alpha.current = a;
+      g.current.traverse(ob => {
+        const m = (ob as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+        if (!m || !('opacity' in m)) return;
+        m.userData.base ??= m.opacity;
+        m.transparent = true; m.opacity = m.userData.base * a; m.depthWrite = a > 0.95 && m.userData.base === 1;
+        (ob as THREE.Mesh).castShadow = a > 0.5;
+      });
+    }
   });
+  const click = (e: ThreeEvent<MouseEvent>) => { if (alpha.current < 0.5) return; onToggle(e); };
   const w = Math.max(10, o.w - 2), h = Math.max(50, (o.h ?? 211) - 1), glazed = isBalconyDoor(o, ops);
   return (
     <group ref={g} position={[hx, 0, hy]} rotation={[0, cur.current, 0]}>
-      <mesh position={[w / 2, h / 2, 0]} onClick={onToggle} castShadow receiveShadow>
+      <mesh position={[w / 2, h / 2, 0]} onClick={click} castShadow receiveShadow>
         <boxGeometry args={[w, h, LEAF]} />
         <meshStandardMaterial color={glazed ? '#E9E4DB' : '#E6DCCB'} roughness={0.7} />
       </mesh>
-      {glazed && <mesh position={[w / 2, h / 2 + 8, 0]} onClick={onToggle}>
+      {glazed && <mesh position={[w / 2, h / 2 + 8, 0]} onClick={click}>
         <boxGeometry args={[w - 16, h - 40, LEAF + 0.4]} />
         <meshStandardMaterial color="#CFE3EE" transparent opacity={0.45} roughness={0.1} depthWrite={false} />
       </mesh>}

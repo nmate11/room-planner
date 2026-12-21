@@ -106,6 +106,8 @@ export interface ViewSettings {
   hideLeft?: boolean;
   hideRight?: boolean;
   collapsed?: Record<string, boolean>;
+  /** 3D view wall display: full, cutaway (walls facing the camera fade), low, none */
+  walls3d?: 'full' | 'cutaway' | 'low' | 'none';
 }
 
 export interface Edge {

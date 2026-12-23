@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import {
-  T, aabb, clrLocal, doorSector, edgesOf, f1, isBalconyDoor, isCoveredWindow, neighbourOf, polyD, shade,
+  T, aabb, clrLocal, doorSector, edgesOf, f1, formParts, isBalconyDoor, isCoveredWindow, localToWorld, neighbourOf, partFill, polyD, shade,
 } from '../../model';
 import type { Edge, Home, HomeRoom, Item, LiveOpening, Pt, Room } from '../../model';
 
@@ -14,7 +14,18 @@ export function ItemShape({ it, st, showClr }: { it: Item; st: ItemSt; showClr: 
   const g: ReactNode[] = [];
   const cl = clrLocal(it);
   if (showClr && cl && !st.noClr) g.push(<polygon key="clr" points={pts(cl)} fill="url(#hatch)" stroke="#B98A2E" strokeWidth={0.6} strokeDasharray="3 3" />);
-  if (it.kind === 'rug') {
+  const parts = formParts(it);
+  if (parts) {
+    for (const [i, p] of [...parts].sort((a, b) => a.z1 - b.z1).entries()) {
+      const pw = p.x1 - p.x0, ph = p.y1 - p.y0;
+      const look = p.sleeper
+        ? { fill: partFill(it, p), fillOpacity: .7, stroke: '#B98A2E', strokeWidth: .9, strokeDasharray: '5 3' }
+        : { fill: partFill(it, p), stroke, strokeWidth: p.deco ? .4 : sw, ...(it.kind === 'rug' && { fillOpacity: .55, strokeDasharray: '5 3' }) };
+      g.push(p.round
+        ? <ellipse key={i} cx={p.x0 + pw / 2} cy={p.y0 + ph / 2} rx={pw / 2} ry={ph / 2} {...look} />
+        : <rect key={i} x={p.x0} y={p.y0} width={pw} height={ph} rx={Math.min(3, pw / 4, ph / 4)} {...look} />);
+    }
+  } else if (it.kind === 'rug') {
     const round = it.name.toLowerCase().includes('round');
     g.push(round
       ? <ellipse key="b" rx={w / 2} ry={d / 2} fill={it.color} fillOpacity={.55} stroke={stroke} strokeWidth={sw} strokeDasharray="5 3" />
@@ -74,10 +85,14 @@ export function ItemShape({ it, st, showClr }: { it: Item; st: ItemSt; showClr: 
 export function ItemLabel({ it }: { it: Item }) {
   const b = aabb(it), bw = b.x1 - b.x0, bh = b.y1 - b.y0;
   const fs = Math.max(5.5, Math.min(11, Math.min(bw / 6.5, bh / 2.8)));
+  // L and U shapes can be empty in the middle, so label their biggest part
+  const main = formParts(it)?.filter(p => !p.deco && !p.sleeper && !p.color)
+    .reduce((a, p) => (p.x1 - p.x0) * (p.y1 - p.y0) > (a.x1 - a.x0) * (a.y1 - a.y0) ? p : a);
+  const [x, y] = main ? localToWorld(it, [[(main.x0 + main.x1) / 2, (main.y0 + main.y1) / 2]])[0] : [it.x, it.y];
   return (
     <g pointerEvents="none" textAnchor="middle" fill="#2B2926">
-      <text x={it.x} y={it.y - fs * .1} fontSize={fs} fontWeight={600}>{it.name}</text>
-      <text x={it.x} y={it.y + fs * 1.05} fontSize={fs * .85} fill="#7D776F">{f1(it.w)}×{f1(it.d)}{it.z > 0.5 ? ` · ↑${f1(it.z)}` : ''}</text>
+      <text x={x} y={y - fs * .1} fontSize={fs} fontWeight={600}>{it.name}</text>
+      <text x={x} y={y + fs * 1.05} fontSize={fs * .85} fill="#7D776F">{f1(it.w)}×{f1(it.d)}{it.z > 0.5 ? ` · ↑${f1(it.z)}` : ''}</text>
     </g>
   );
 }

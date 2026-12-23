@@ -7,7 +7,7 @@ import { zoomAt } from '../views/zoom';
 export function onKeyDown(e: KeyboardEvent) {
   const t = e.target as HTMLElement | null;
   if (t && t.matches?.('input, select, textarea')) return;
-  if (t?.closest?.('.dd-list')) return;
+  if (t?.closest?.('.dd-list') || document.querySelector('.modal')) return;
   const s = S(), mod = e.metaKey || e.ctrlKey;
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); return undo(); }
   if (s.view.mode === '3d' && !mod && ['+', '=', '-', '_', '0'].includes(e.key)) return;

@@ -1,4 +1,13 @@
-import type { Item } from './types';
+import { formBox, formValues } from './forms';
+import type { Form, Item } from './types';
+
+/** The MIUFORM U-shaped sofa bed, from the product drawing. */
+const MIUFORM: Form = {
+  t: 'sofa', v: formValues('sofa', {
+    layout: 'U', width: 303, depth: 92, h: 84, seatH: 46, legH: 12, back: 32, arms: 'left', arm: 20, armH: 60,
+    leftW: 84, leftLen: 148, rightW: 87, rightLen: 197, sideBack: 100, sleeper: true, sleepW: 265, sleepD: 130,
+  }),
+};
 
 /** Wall thickness drawn (cm). Walls sit outside the room polygon. */
 export const T = 12;
@@ -9,16 +18,17 @@ export const MATERIALS: [string, string][] = [
 ];
 
 export const COLORS: Record<string, string> = {
-  bed: '#cdbbe9', wardrobe: '#e8c79b', storage: '#ead7b4', desk: '#b9d8c2', chair: '#9fc5b0', round: '#a6d49a', rug: '#e4b8b8', box: '#c9d3de', tv: '#6e7781', wall: '#b8c4d6', bath: '#F2F4F3', socket: '#FBFAF7',
+  bed: '#cdbbe9', wardrobe: '#e8c79b', storage: '#ead7b4', desk: '#b9d8c2', chair: '#9fc5b0', round: '#a6d49a', rug: '#e4b8b8', box: '#c9d3de', tv: '#6e7781', wall: '#b8c4d6', bath: '#F2F4F3', socket: '#FBFAF7', sofa: '#d9ccb4', table: '#d8b68a',
 };
 
-/** [name, w, d, kind, frontClearance, clrSide?, clrLen?] */
-export type CatalogEntry = [string, number, number, string, number, ('left' | 'right')?, number?];
+/** [name, w, d, kind, frontClearance, clrSide?, clrLen?, form?] */
+export type CatalogEntry = [string, number, number, string, number, ('left' | 'right')?, number?, Form?];
 
 export const CATALOG: [string, CatalogEntry[]][] = [
   ['Your furniture', [
     ['MALM bed 160 + 2 boxes', 175, 210, 'bed', 62, 'right', 200], ['MALM bedside table', 40, 50, 'storage', 40],
     ['PAX wardrobe', 150, 60, 'wardrobe', 60], ['Desk', 120, 80, 'desk', 70],
+    ['MIUFORM U sofa bed', 303, 197, 'sofa', 0, undefined, undefined, MIUFORM],
   ]],
   ['TV', [
     ['Wall-mounted TV 55"', 123, 8, 'tv', 0], ['Wall-mounted TV 50"', 112, 8, 'tv', 0], ['Wall-mounted TV 43"', 97, 8, 'tv', 0],
@@ -88,7 +98,8 @@ export function withHZ<T extends { name: string; kind: string; h?: number; z?: n
   return it as T & { h: number; z: number };
 }
 
-/** Build a new item: default colour from kind, heights filled in. */
+/** Build a new item: default colour from kind, heights filled in. Template items take their size from the form. */
 export function makeItem(id: number, o: Partial<Item> & { name: string; kind: string; w: number; d: number }): Item {
+  if (o.form) o = { ...o, ...formBox(o.form), form: structuredClone(o.form) };
   return withHZ({ id, color: COLORS[o.kind] || COLORS.box, x: 0, y: 0, rot: 0, clr: 0, ...o }) as Item;
 }

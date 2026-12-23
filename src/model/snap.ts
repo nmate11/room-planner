@@ -1,5 +1,5 @@
 import { T } from './catalog';
-import { aabb, edgeOf, edgesOf, halfExt, itemPoly, overlap, rad, uOf, updateBBox } from './geometry';
+import { aabb, edgeOf, edgesOf, halfExt, itemVols, overlap, rad, uOf, updateBBox } from './geometry';
 import { type OpSnap, reattachOpenings } from './openings';
 import type { Home, HomeRoom, Item, Pt } from './types';
 
@@ -41,8 +41,8 @@ export function snapRoom(home: Home, r: HomeRoom, x: number, y: number): Pt {
 export function snapZ(rm: HomeRoom, it: Item, z: number, free: boolean): number {
   const R = rm.room, max = Math.max(0, R.ceiling - it.h);
   if (!free) {
-    const P = itemPoly(it), cands = [0, max];
-    for (const o of rm.items) if (o.id !== it.id && o.kind !== 'rug' && overlap(P, itemPoly(o))) cands.push(o.z + o.h, o.z - it.h);
+    const mine = itemVols(it), cands = [0, max];
+    for (const o of rm.items) if (o.id !== it.id && o.kind !== 'rug') for (const v of itemVols(o)) if (mine.some(m => overlap(m.P, v.P))) cands.push(v.z1, v.z0 - it.h);
     let best: { dd: number; c: number } | null = null;
     for (const c of cands) { const dd = Math.abs(c - z); if (c >= 0 && c <= max && dd < 6 && (!best || dd < best.dd)) best = { dd, c }; }
     z = best ? best.c : (R.grid > 0 ? Math.round(z / R.grid) * R.grid : z);

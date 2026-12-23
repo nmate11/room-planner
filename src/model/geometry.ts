@@ -1,4 +1,5 @@
 import { T } from './catalog';
+import { formParts } from './forms';
 import type { Edge, Item, Pt, Room } from './types';
 
 export const rad = (a: number) => a * Math.PI / 180;
@@ -86,6 +87,35 @@ export function clrLocal(it: Item): Pt[] | null {
   return rectPts(-L / 2, it.d / 2, L / 2, it.d / 2 + c);
 }
 export const clrPoly = (it: Item) => { const p = clrLocal(it); return p ? localToWorld(it, p) : null; };
+export interface ItemVol { P: Pt[]; z0: number; z1: number }
+/** An item's solid volumes in world coordinates: one box for plain items, several for template items. */
+export function itemVols(it: Item): ItemVol[] {
+  const parts = formParts(it)?.filter(p => !p.deco);
+  if (!parts) return [{ P: itemPoly(it), z0: it.z, z1: it.z + it.h }];
+  return parts.map(p => {
+    const rx = (p.x1 - p.x0) / 2, ry = (p.y1 - p.y0) / 2;
+    const local = p.round
+      ? Array.from({ length: 16 }, (_, i): Pt => [p.x0 + rx + rx * Math.cos(i * Math.PI / 8), p.y0 + ry + ry * Math.sin(i * Math.PI / 8)])
+      : rectPts(p.x0, p.y0, p.x1, p.y1);
+    return { P: localToWorld(it, local), z0: it.z + p.z0, z1: it.z + p.z1 };
+  });
+}
+/** Do any volumes of two items collide? */
+export const volsOverlap = (A: ItemVol[], B: ItemVol[]) =>
+  A.some(a => B.some(b => a.z0 < b.z1 - 0.5 && b.z0 < a.z1 - 0.5 && overlap(a.P, b.P)));
+/** Floor area covered by an item (L/U-shaped items cover less than w × d). */
+export function footprintArea(it: Item): number {
+  const P = formParts(it)?.filter(p => !p.deco && !p.sleeper);
+  if (!P) return it.w * it.d;
+  if (P.length === 1 && P[0].round) return Math.PI / 4 * it.w * it.d;
+  const xs = [...new Set(P.flatMap(p => [p.x0, p.x1]))].sort((a, b) => a - b), ys = [...new Set(P.flatMap(p => [p.y0, p.y1]))].sort((a, b) => a - b);
+  let area = 0;
+  for (let i = 1; i < xs.length; i++) for (let j = 1; j < ys.length; j++) {
+    const x = (xs[i] + xs[i - 1]) / 2, y = (ys[j] + ys[j - 1]) / 2;
+    if (P.some(p => x > p.x0 && x < p.x1 && y > p.y0 && y < p.y1)) area += (xs[i] - xs[i - 1]) * (ys[j] - ys[j - 1]);
+  }
+  return area;
+}
 export function halfExt(it: Pick<Item, 'rot' | 'w' | 'd'>) {
   const c = Math.abs(Math.cos(rad(it.rot))), s = Math.abs(Math.sin(rad(it.rot)));
   return { hx: (it.w * c + it.d * s) / 2, hy: (it.w * s + it.d * c) / 2 };
@@ -134,8 +164,9 @@ export function wallPoint(R: Room, w: number, t: number, off = 0): Pt {
   const e = edgeOf(R, w);
   return [e.a[0] + e.d[0] * t + e.n[0] * off, e.a[1] + e.d[1] * t + e.n[1] * off];
 }
-export function wallSpan(R: Room, it: Item, w: number) {
-  const P = itemPoly(it), us = P.map(p => uOf(R, w, p[0], p[1])), ns = P.map(p => nOf(R, w, p[0], p[1]));
+export function wallSpan(R: Room, it: Item, w: number) { return polySpan(R, itemPoly(it), w); }
+export function polySpan(R: Room, P: Pt[], w: number) {
+  const us = P.map(p => uOf(R, w, p[0], p[1])), ns = P.map(p => nOf(R, w, p[0], p[1]));
   return { u0: Math.min(...us), u1: Math.max(...us), dist: Math.min(...ns) };
 }
 export function faceOf(R: Room, it: Item, w: number): 'front' | 'back' | 'side' {

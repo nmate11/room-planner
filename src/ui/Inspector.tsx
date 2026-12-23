@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { MATERIALS, f1 } from '../model';
+import { MATERIALS, TEMPLATES, applyForm, f1 } from '../model';
 import type { Item } from '../model';
 import { S, commit, itemAction, touch, useStore } from '../store/store';
 import { Dropdown } from './Dropdown';
+import { TemplateFields } from './TemplateFields';
 import { Field } from './controls';
 import { HomeInspector } from './HomeInspector';
 import { RoomSettings } from './RoomSettings';
@@ -31,6 +32,10 @@ function setProp(it: Item, k: string, raw: string) {
   rec[k] = v; commit();
 }
 
+function setForm(it: Item, k: string, v: string | boolean) {
+  applyForm(it, { ...it.form!.v, [k]: v }); commit();
+}
+
 function ItemProps() {
   const s = S(), it = s.active.items.find(i => i.id === s.selId);
   if (!it) return <>
@@ -43,9 +48,14 @@ function ItemProps() {
     <h2 style={{ marginTop: 0 }}>Inspector</h2>
     <div className="ttl"><span className="sw" style={{ background: it.color }} /><Field value={it.name} ariaLabel="Name" onCommit={x => setProp(it, 'name', x)} /></div>
     <h2>Dimensions</h2>
-    <div className="row">{F('w', 'Width (cm)', it.w)}{F('d', 'Depth (cm)', it.d)}</div>
+    {it.form && <>
+      {TEMPLATES[it.form.t].fields.some(f => f.key === 'sleeper') && !!it.form.v.sleeper &&
+        <label className="chk"><input type="checkbox" checked={!!it.form.v.open} onChange={e => setForm(it, 'open', e.target.checked)} />Show as bed (pulled out)</label>}
+      <TemplateFields t={it.form.t} values={it.form.v} onChange={(k, v) => setForm(it, k, v)} />
+    </>}
+    {!it.form && <div className="row">{F('w', 'Width (cm)', it.w)}{F('d', 'Depth (cm)', it.d)}</div>}
     <div className="row">{F('x', 'Centre X (cm)', f1(it.x))}{F('y', 'Centre Y (cm)', f1(it.y))}</div>
-    <div className="row">{F('h', 'Height (cm)', it.h)}{F('z', 'Mounted at (cm from floor)', f1(it.z))}</div>
+    <div className="row">{!it.form && F('h', 'Height (cm)', it.h)}{F('z', 'Mounted at (cm from floor)', f1(it.z))}</div>
     <div className="row">{F('rot', 'Rotation (°)', it.rot, 15)}{F('clr', 'Access zone depth (cm)', it.clr)}</div>
     <div className="row">
       <label>Access zone side<Dropdown value={it.clrSide || 'front'} ariaLabel="Access zone side" options={['front', 'back', 'left', 'right'].map(o => ({ value: o, label: o }))} onChange={v => setProp(it, 'clrSide', v)} /></label>

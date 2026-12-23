@@ -36,7 +36,7 @@ export function Group({ k, title, count, children }: { k: string; title: ReactNo
   const v = S().view;
   const [open, setOpen] = useState(!v.collapsed?.[k]);
   return (
-    <details className={'grp' + (k === 'custom' ? ' custom' : '')} data-key={k} open={open}
+    <details className="grp" data-key={k} open={open}
       onToggle={e => {
         const o = (e.target as HTMLDetailsElement).open; if (o === open) return;
         setOpen(o); const view = S().view; view.collapsed = { ...(view.collapsed || {}), [k]: !o }; saveView(view);

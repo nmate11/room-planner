@@ -1,8 +1,9 @@
 import { withHZ } from './catalog';
+import { TEMPLATES, formValues } from './forms';
 import { polyArea, shapeBBox, updateBBox } from './geometry';
 import { clampOpenings, opDefaults, opSnapshot, reattachOpenings } from './openings';
 import { DEFAULT_ROOM, SHAPE_PRESETS, STARTER_ITEMS, seedItems } from './presets';
-import type { Home, HomeRoom, Item, Opening, Room } from './types';
+import type { Form, Home, HomeRoom, Item, Opening, Room } from './types';
 
 const DIRS: Record<string, number> = { top: 0, right: 1, bottom: 2, left: 3 };
 export const wallIndexOf = (w: unknown): number => typeof w === 'string' ? (DIRS[w] ?? 0) : +(w as number) || 0;
@@ -50,13 +51,21 @@ export function setRectSize(rm: HomeRoom, w: number, h: number) {
 
 export function normalize<S extends { room: Room; items: Item[] }>(s: S): S {
   migrateRoom(s.room);
-  s.items.forEach(withHZ);
+  s.items.forEach(it => { normalizeForm(it); withHZ(it); });
   return s;
+}
+
+/** Fill in or clamp template values from saved or shared data; drop unknown templates. */
+function normalizeForm(it: { form?: Form }) {
+  if (!it.form) return;
+  if (TEMPLATES[it.form.t]) it.form = { t: it.form.t, v: formValues(it.form.t, it.form.v) };
+  else delete it.form;
 }
 
 export function normalizeHome(h: Home): Home {
   h.name ||= 'My home';
   h.rooms.forEach((r, i) => { r.id ??= i + 1; r.name ||= `Room ${i + 1}`; r.x ??= 0; r.y ??= 0; normalize(r); });
+  if (h.library) { h.library = h.library.filter(m => m.form && TEMPLATES[m.form.t]); h.library.forEach(normalizeForm); }
   return h;
 }
 

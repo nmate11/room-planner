@@ -1,5 +1,5 @@
 import type { ThreeEvent } from '@react-three/fiber';
-import { rad } from '../../model';
+import { formParts, partFill, rad } from '../../model';
 import type { Item } from '../../model';
 
 /**
@@ -13,6 +13,21 @@ export function Item3D({ it, selected, onPick }: { it: Item; selected: boolean; 
   // TODO(glTF): when `it.model` is set, load it with drei's useGLTF(it.model.url) inside <Suspense>,
   // scale it by it.model.scale (or fit it to w × d × h) and render <primitive object={scene.clone()} /> here
   // instead of the box below, keeping the same position/rotation and the onClick handler.
+  const parts = formParts(it);
+  if (parts) return (
+    <group position={[it.x, it.z, it.y]} rotation={[0, -rad(it.rot), 0]}>
+      {parts.map((p, i) => (
+        <mesh key={i} onClick={onPick} position={[(p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2, (p.y0 + p.y1) / 2]}
+          scale={[p.x1 - p.x0, p.z1 - p.z0, p.y1 - p.y0]} castShadow={!rug && !p.deco} receiveShadow>
+          {p.round
+            ? <cylinderGeometry args={[0.5, 0.5, 1, 32]} />
+            : <boxGeometry args={[1, 1, 1]} />}
+          <meshStandardMaterial color={partFill(it, p)} metalness={0} roughness={0.85}
+            emissive={selected ? '#B7794F' : '#000000'} emissiveIntensity={selected ? 0.35 : 0} />
+        </mesh>
+      ))}
+    </group>
+  );
   return (
     <group position={[it.x, it.z + h / 2, it.y]} rotation={[0, -rad(it.rot), 0]}>
       {shower && <mesh onClick={onPick} position={[0, -h / 2 + 3, 0]} scale={[it.w, 6, it.d]} receiveShadow>

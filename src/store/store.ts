@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { create } from 'zustand';
 import {
-  centroid, edgeOf, faceRoomRot, initialHome, makeItem, maxItemId, normalize, normalizeHome, onDesk, snapPos, wallPoint,
+  centroid, edgeOf, faceRoomRot, formBox, initialHome, makeItem, maxItemId, normalize, normalizeHome, onDesk, snapPos, wallPoint,
 } from '../model';
-import type { Home, HomeRoom, Item, Room, ViewSettings } from '../model';
+import type { Home, HomeRoom, Item, MyItem, Room, ViewSettings } from '../model';
 import { KEY, KEY_HOME, loadView, readJSON, saveView, writeRaw } from './storage';
 
 export type Pane = 'plan' | 'elev';
@@ -168,6 +168,8 @@ export function addItem(o: Partial<Item> & { name: string; kind: string; w: numb
   if (isHome()) return toast('Open a room to add furniture');
   const s = S(), rm = s.active, c0 = centroid(rm.room.shape);
   const it = makeItem(nextId(), { x: c0[0], y: c0[1], rot: 0, ...o });
+  // turn a long item a quarter if only that way it fits the room
+  if (o.rot == null && (it.w > rm.room.w || it.d > rm.room.h) && it.d <= rm.room.w && it.w <= rm.room.h) it.rot = 90;
   const desk = /monitor/i.test(it.name) && rm.items.find(i => i.kind === 'desk');
   if (desk) { onDesk(desk, it); rm.items.push(it); useStore.setState({ selId: it.id }); return commit(); }
   if (it.z > 0.5) { // mounted items go flat against the wall currently shown in the wall view
@@ -195,3 +197,21 @@ export function itemAction(a: ItemAction) {
   commit();
 }
 export const selectedItem = () => { const s = S(); return s.active.items.find(i => i.id === s.selId) || null; };
+
+// ---------- "My items" (saved with the home) ----------
+export function saveMyItem(m: Omit<MyItem, 'id'>, id?: number) {
+  const home = S().home, list = home.library ??= [];
+  const old = list.find(x => x.id === id);
+  if (old) Object.assign(old, m);
+  else list.push({ ...m, id: Math.max(0, ...list.map(x => x.id)) + 1 });
+  commit();
+}
+export function deleteMyItem(id: number) {
+  const home = S().home;
+  home.library = (home.library || []).filter(x => x.id !== id);
+  commit();
+}
+export function placeMyItem(m: Omit<MyItem, 'id'>) {
+  const b = formBox(m.form);
+  addItem({ name: m.name, color: m.color, clr: m.clr, form: m.form, kind: b.kind, w: b.w, d: b.d });
+}

@@ -79,7 +79,15 @@ export interface Item {
   color: string;
   /** Optional 3D model (glTF) for the 3D view. */
   model?: { url: string; scale?: number };
+  /** Template items: the size follows from these parameters. */
+  form?: Form;
 }
+
+export type FormValues = Record<string, number | string | boolean>;
+export interface Form { t: string; v: FormValues }
+
+/** A user-made item saved with the home. */
+export interface MyItem { id: number; name: string; color: string; clr: number; form: Form }
 
 export interface HomeRoom {
   id: number;
@@ -93,6 +101,7 @@ export interface HomeRoom {
 export interface Home {
   name: string;
   rooms: HomeRoom[];
+  library?: MyItem[];
 }
 
 export type ViewMode = 'plan' | 'wall' | 'both' | '3d';

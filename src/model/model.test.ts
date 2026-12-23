@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   analyze, edgesOf, initialHome, isBalconyDoor, linkedOpenings, makeItem, migrateRoom, newRoom, normalizeShape,
-  openingsFor, polyInPoly, polysOverlap, rayHit, SHAPE_PRESETS, wallNames,
+  openingsFor, polyInPoly, polysOverlap, rayHit, SHAPE_PRESETS, wallNames, applyForm, formValues, normalizeHome,
   type Home, type HomeRoom, type LiveOpening, type Pt, type Room,
 } from './index';
 
@@ -192,5 +192,36 @@ describe('bathroom & sockets', () => {
     const home = { name: 'H', rooms: [rm] };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     expect(an2(home as any, rm as any).msgs.filter(m => /overlaps/.test(m[1]))).toEqual([]);
+  });
+});
+
+describe('template items', () => {
+  const couch = () => mk2(1, { name: 'Couch', kind: 'sofa', w: 1, d: 1, x: 200, y: 200, form: CAT2[0][1].find(e => e[7])![7] });
+  const overlaps = (sofa: ReturnType<typeof couch>, x: number, y: number) => {
+    const rm = newRoom(1, 'R', 500, 500, 0, 0);
+    rm.items = [sofa, mk2(2, { name: 'Box', kind: 'box', w: 40, d: 40, x, y })];
+    return analyze({ name: 'H', rooms: [rm] }, rm).msgs.some(m => /overlaps/.test(m[1]));
+  };
+
+  it('takes its footprint from the shape, not the given size', () => {
+    expect(couch()).toMatchObject({ w: 303, d: 197, h: 84, z: 0 });
+  });
+
+  it('leaves the inside of a U shape free until the sofa bed is pulled out', () => {
+    const sofa = couch();
+    expect(overlaps(sofa, 200, 230)).toBe(false); // between the chaises
+    expect(overlaps(sofa, 90, 230)).toBe(true); // on the left chaise
+    applyForm(sofa, { ...sofa.form!.v, open: true });
+    expect(overlaps(sofa, 200, 230)).toBe(true);
+    expect(sofa).toMatchObject({ w: 303, d: 197 });
+  });
+
+  it('fills blank values with defaults and drops unknown templates from saved data', () => {
+    expect(formValues('table', { width: '', depth: '80', shape: 'hexagon' })).toMatchObject({ width: 120, depth: 80, shape: 'rect' });
+    const rm = newRoom(1, 'R', 300, 300, 0, 0);
+    rm.items = [{ ...couch(), form: { t: 'nope', v: {} } }];
+    const home = normalizeHome({ name: 'H', rooms: [rm], library: [{ id: 1, name: 'x', color: '#fff', clr: 0, form: { t: 'nope', v: {} } }] });
+    expect(home.rooms[0].items[0].form).toBeUndefined();
+    expect(home.library).toEqual([]);
   });
 });

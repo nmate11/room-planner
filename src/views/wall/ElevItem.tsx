@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { edgeOf, faceOf, rad, shade, uOf } from '../../model';
+import { edgeOf, faceOf, formParts, localToWorld, nOf, partFill, polySpan, rad, rectPts, shade, uOf } from '../../model';
 import type { Item, Room } from '../../model';
 
 interface St { sel?: boolean; bad?: boolean; warn?: boolean }
@@ -18,7 +18,15 @@ export function ElevItem({ R, it, sp, w, op, st }: { R: Room; it: Item; sp: { u0
   const rect = (x: number, y: number, ww: number, hh: number, fill: string) => <rect key={n++} x={x} y={y} width={Math.max(0, ww)} height={Math.max(0, hh)} fill={fill} />;
   g.push(<rect key={n++} x={u0} y={Y(z1)} width={W} height={it.h} fill="transparent" />);
   const name = it.name;
-  if (it.kind === 'bed') {
+  const parts = formParts(it);
+  if (parts) {
+    // farthest from the viewer first
+    parts.map(p => {
+      const P = localToWorld(it, rectPts(p.x0, p.y0, p.x1, p.y1));
+      return { p, ...polySpan(R, P, w), near: Math.max(...P.map(q => nOf(R, w, q[0], q[1]))) };
+    }).sort((a, b) => a.near - b.near || a.p.z1 - b.p.z1)
+      .forEach(({ p, u0: a, u1: b }) => g.push(box(a, b, z0 + p.z0, z0 + p.z1, partFill(it, p), 1)));
+  } else if (it.kind === 'bed') {
     const frame = Math.min(it.h, 35), body = Math.min(it.h, 50), r = rad(it.rot), f = [-Math.sin(r), Math.cos(r)];
     const headU = uOf(R, w, it.x - f[0] * it.d / 2, it.y - f[1] * it.d / 2);
     const head = face === 'side'
